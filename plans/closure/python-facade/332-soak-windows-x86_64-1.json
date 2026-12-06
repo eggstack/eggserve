@@ -1,0 +1,103 @@
+{
+  "commit": "ced465052225d8c4829b27934c096117d4198145",
+  "config": {
+    "duration_requested_seconds": 120.0,
+    "max_python_callbacks": 8,
+    "max_request_body_bytes": 1048576,
+    "pace_ms": 10.0,
+    "request_body_mode": "buffer",
+    "requests_minimum": 400,
+    "workers": 8
+  },
+  "duration_seconds": 120.976,
+  "ended_at": "2026-12-06T14:02:54Z",
+  "gil": {
+    "disabled_build": true,
+    "enabled_after": false,
+    "enabled_before": false
+  },
+  "host": "windows-x86_64@Windows-X64",
+  "interpreter": {
+    "build": "3.14.10 free-threading build (tags/v3.14.10:b703b2c, Oct 25 2026, 17:36:07) [MSC v.1944 64 bit (AMD64)]",
+    "debug_build": false,
+    "executable": "D:\\a\\eggserve\\eggserve\\.venv\\Scripts\\python.exe",
+    "gil_disabled_build": true,
+    "gil_enabled_probe": false,
+    "gil_enabled_probe_available": true,
+    "implementation": "cpython",
+    "machine": "AMD64",
+    "os": "Windows-2025Server-10.0.26100-SP0",
+    "platform": "win-amd64",
+    "version": "3.14.10"
+  },
+  "overload_rejected": 0,
+  "phases": [
+    {
+      "client_peak_concurrency": 8,
+      "index": 0,
+      "seconds": 60.19,
+      "server_peak_concurrency": 8,
+      "stuck_threads": [],
+      "tunnel_queue_remaining": 0
+    },
+    {
+      "client_peak_concurrency": 8,
+      "index": 1,
+      "seconds": 60.149,
+      "server_peak_concurrency": 8,
+      "stuck_threads": [],
+      "tunnel_queue_remaining": 0
+    }
+  ],
+  "plan": "334",
+  "problems": [],
+  "qualified": true,
+  "resources": {
+    "peak_rss_bytes": 0,
+    "threads_at_end": 1
+  },
+  "started_at": "2026-12-06T14:00:53Z",
+  "tool": "soak-python-free-threaded",
+  "totals": {
+    "by_scenario": {
+      "disconnect": {
+        "fail": 0,
+        "ok": 600
+      },
+      "iter": {
+        "fail": 0,
+        "ok": 18332
+      },
+      "post": {
+        "fail": 0,
+        "ok": 18331
+      },
+      "race": {
+        "fail": 0,
+        "ok": 18334
+      },
+      "stream": {
+        "fail": 0,
+        "ok": 18333
+      },
+      "tunnel": {
+        "fail": 0,
+        "ok": 573
+      }
+    },
+    "errors": [],
+    "fail": 0,
+    "http_requests": 73330,
+    "ok": 74503,
+    "overload_by_scenario": {
+      "disconnect": 0,
+      "iter": 0,
+      "post": 0,
+      "race": 0,
+      "stream": 0,
+      "tunnel": 0
+    },
+    "overload_rejected": 0
+  },
+  "wheel": "eggserve-0.2.5-cp314-cp314t-win_amd64.whl"
+}

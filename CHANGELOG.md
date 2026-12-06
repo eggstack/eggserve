@@ -5,8 +5,8 @@
 No version has been published from this work; the Rust line stays on `0.5.x`
 and the wheel on `0.2.5` until a maintainer chooses a release.
 
-- **Free-threaded CPython 3.14t (Plans 333–334, Beta).** The extension now states
-  `#[pymodule(gil_used = false)]` explicitly and ships an additive
+- **Free-threaded CPython 3.14t (Plans 333–334, 332; Stable).** The extension
+  now states `#[pymodule(gil_used = false)]` explicitly and ships an additive
   `cp314-cp314t` wheel family on Linux x86_64 (glibc), macOS arm64, and
   Windows x86_64 only. The wheel matrix, release-set validator, release
   metadata gate, and release workflow understand the ABI-family dimension
@@ -16,12 +16,22 @@ and the wheel on `0.2.5` until a maintainer chooses a release.
   callbacks, serialized mode, concurrent stream producers, one-shot body and
   iterator contention, tunnel-receive contention, and restart. The tunnel
   receive path now reports `concurrent Tunnel.recv is not supported` instead
-  of a misleading closed state. The GIL `cp311-abi3` contract is unchanged;
+  of a misleading closed state. Milestones 331 and 337 then hardened the
+  concurrency contracts the 2026-11-16 audit found: a concurrent `BodySource`
+  read now raises a typed `body_in_use` error instead of returning empty
+  bytes, the request-body bridge has one shared take/restore lease, the
+  compatibility facade has a deterministic close/start race, `AsyncServer.track()`
+  is loop-thread-only, and `ServerProcess` has one child with a deterministic
+  stop and wait. Milestone 332 supplies the promotion evidence: per-target
+  soak records that name the commit, the wheel filename and hash, the host,
+  and the interpreter, with the GIL disabled before and after every run.
+  The GIL `cp311-abi3` contract is unchanged;
   there is no Rust crate API, HTTP, TLS, or security behavior change, and no
-  release is cut. The family lands as **Beta**: the originating branch
-  promoted it to Stable, but its soak records name no commit, wheel
-  filename, or host and cover one platform, so Milestone 330 reverses the
-  promotion and Milestone 332 owns the evidence and the decision.
+  release is cut. The family is now **Stable**: the originating branch
+  promoted it, Milestone 330 reversed that promotion because the soak
+  records named no commit, wheel filename, or host and covered one platform,
+  and Milestone 332 has now produced the provenance-complete per-target
+  evidence that the reversal required.
 
 - **Compatible dependency refresh (Plan 325).** The root, Python-wheel, and
   fuzz lockfiles now resolve the newest semver-compatible dependency set
