@@ -4,6 +4,10 @@
 > `main` already assigns 326 to the public-bind acknowledgment milestone.
 > Body references were renumbered with it; the Beta tier is unchanged.
 
+> **Correction — Milestone 336 (2026-12-06).** §11 line 279 retains the
+> branch statement “the family is now Stable”. The shipped tier is **Beta**;
+> Milestone 332 owns the only Beta→Stable promotion.
+
 Status: closed
 
 Source implementation plan:

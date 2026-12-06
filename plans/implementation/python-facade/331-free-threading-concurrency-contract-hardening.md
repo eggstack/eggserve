@@ -2,9 +2,20 @@
 
 Status: ready for handoff (hard dependency: Milestone 330)
 
-Repository baseline: the Milestone 330 merge commit (free-threaded family
-landed as Beta). The evidence below was taken at `origin/main` `5fdd7da`
-before that merge; re-confirm the line numbers after 330 lands.
+Repository baseline: merged `main` `e6843eb` (PR #9), the Milestone 330
+integration. The evidence below was re-confirmed against that tree on
+2026-12-06; line numbers are from `crates/eggserve-python/` at that commit.
+
+> **Audit refresh — 2026-12-06.** A four-lane post-merge audit confirmed this
+> milestone's scope and strengthened two work packages. Work package D now
+> owns the whole facade lifecycle state machine: `server_activate` can
+> double-construct `_native` under two concurrent starts (`server.py:588-620`),
+> `server_close` can let a concurrent start resurrect a closed server
+> (`:647-653`, `:680-687`), and two `serve_forever` calls share one
+> `_serve_done` event (`:667`, `:673`). Work package F adds an in-handler
+> `sys._is_gil_enabled()` probe; the current tests prove exactness under
+> concurrency but never sample the GIL inside a handler. Findings outside this
+> milestone's scope are Milestone 337.
 
 Source roadmap:
 
@@ -248,6 +259,9 @@ Required changes:
 - Define the outcome for close-during-start: one deterministic winner, the
   other raises the existing "server is closed" error; no native server is
   leaked.
+- Cover double construction and the shared `_serve_done` event in the same
+  state machine; one `serve_forever` exit must not release another call's
+  close wait.
 
 Acceptance evidence: a repeated race test (close while `serve_forever`
 starts) never leaves a running native server and never raises an unhandled
@@ -279,6 +293,8 @@ Required changes:
   actual contract.
 - Add one assertion that the free-threaded lane really has the GIL disabled
   (already partly covered by Milestone 330's guard; do not duplicate it).
+- Sample `sys._is_gil_enabled()` inside a handler on 3.14t and fail if it is
+  true; the import check alone cannot detect a re-enabled GIL after startup.
 
 Acceptance evidence: the suite passes on both lanes; the free-threaded lane
 asserts `sys._is_gil_enabled() is False`.
@@ -325,6 +341,9 @@ timing gate).
 - `BodyChunkIterator` concurrent `__next__`.
 - `Tunnel.recv` contention (asserts Milestone 330's guard).
 - `track()` foreign-thread behavior.
+- Facade double construction and `_serve_done` ownership under repeated
+  concurrent starts.
+- In-handler GIL probe on the free-threaded lane.
 
 ### Integration tests
 
@@ -384,6 +403,12 @@ Run the focused test files first with the interpreter that owns the failure.
 6. The suite passes on both wheel families; the free-threaded lane asserts
    the GIL is disabled.
 7. No public API, default, or dependency change; no `unsafe`.
+8. At most one native server is constructed per facade instance; a concurrent
+   close cannot be resurrected by a start that passed the `_closed` check.
+9. `serve_forever` owns its completion event; one exit does not unblock
+   another call's close wait.
+10. The free-threaded lane samples the GIL inside a handler and observes it
+    disabled.
 
 ## 14. Stop conditions
 
