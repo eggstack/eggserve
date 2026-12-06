@@ -5,6 +5,10 @@ on:
     branches: [main]
   pull_request:
     branches: [main]
+  # Manual dispatch: the Plan 332 free-threaded soak is a workflow_call
+  # target in this workflow, so a maintainer can run the three-target soak
+  # without a separate dispatch surface.
+  workflow_dispatch:
 
 concurrency:
   group: ci-${{ github.ref }}
