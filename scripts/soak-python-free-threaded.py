@@ -35,7 +35,6 @@ import http.client
 import json
 import platform
 import queue
-import resource
 import socket
 import subprocess
 import sys
@@ -43,6 +42,14 @@ import sysconfig
 import threading
 import time
 from pathlib import Path
+
+try:
+    # `resource` is Unix-only. The Windows target needs the same record, so
+    # the import is optional and the peak-RSS probe degrades to 0 there
+    # instead of failing the whole soak at import time.
+    import resource
+except ImportError:  # pragma: no cover - Windows target
+    resource = None
 
 HTTP_SCENARIOS = ("post", "stream", "race", "iter")
 SCENARIOS = HTTP_SCENARIOS + ("tunnel", "disconnect")
@@ -223,6 +230,14 @@ def _gil_enabled():
 
 
 def _peak_rss_bytes():
+    """Return the peak resident set size in bytes, or 0 when unavailable.
+
+    `resource.getrusage` exists on Unix only. The soak runs on Windows as
+    well, so the probe reports 0 there instead of raising: the value is an
+    observation, never a gate.
+    """
+    if resource is None:
+        return 0
     usage = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss
     if sys.platform == "darwin":
         return int(usage)
@@ -1025,7 +1040,12 @@ def self_test():
         left.close()
         right.close()
 
-    check("peak-rss-positive", _peak_rss_bytes() > 0)
+    # The peak-RSS probe is an observation, not a gate: it is positive where
+    # `resource` exists and 0 on the Windows target, where it does not.
+    check(
+        "peak-rss-available",
+        _peak_rss_bytes() > 0 if resource is not None else _peak_rss_bytes() == 0,
+    )
     check("gil-probe", _gil_enabled() in (True, False, None))
 
     interpreter = _interpreter()
