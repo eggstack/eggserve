@@ -289,6 +289,9 @@ After a successful PyPI upload, run binary-only installation and smoke checks
 across the published matrix in parallel:
 
 - Linux x86_64 (glibc, manylinux) on CPython 3.11 (minimum) and 3.15 (maximum)
+- Free-threaded CPython 3.14t post-publish lanes on Linux x86_64 glibc,
+  macOS arm64, and Windows x86_64; each imports the installed wheel under
+  `-X gil=0` and asserts `sys._is_gil_enabled() is False`.
 - Linux AArch64 (glibc, manylinux, native hosted runner)
 - Linux ARMv7 (glibc, QEMU ARMv7 userspace)
 - Linux x86_64 (musl, Alpine container)

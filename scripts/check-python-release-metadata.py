@@ -61,6 +61,32 @@ def free_threading_classifier_errors(
     return errors
 
 
+def wheel_family_errors(
+    expected_families: set[str], wheel_filenames: list[str]
+) -> list[str]:
+    """Return missing exact wheel-tag families for a populated wheel set."""
+    # An empty dist/ is normal during pre-build preflight. Once local wheels
+    # exist, every family resolved from the required matrix must be represented.
+    if not wheel_filenames:
+        return []
+    family_tags = {
+        "cp311": "cp311-abi3",
+        "cp314t": "cp314-cp314t",
+    }
+    errors: list[str] = []
+    for family in sorted(expected_families):
+        tag = family_tags.get(family)
+        if tag is None:
+            continue
+        marker = "-" + tag + "-"
+        if not any(marker in filename for filename in wheel_filenames):
+            errors.append(
+                f"wheel output is missing a wheel for required {family} family "
+                f"({tag}); found wheel filenames: {sorted(wheel_filenames)}"
+            )
+    return errors
+
+
 def main() -> int:
     repo_root = Path(__file__).resolve().parent.parent
     errors: list[str] = []
@@ -314,10 +340,12 @@ def main() -> int:
         repo_root / "dist",
         repo_root / "target" / "wheels",
     ]
+    available_wheel_filenames: list[str] = []
     for dist_dir in dist_dirs:
         if not dist_dir.is_dir():
             continue
         wheels = list(dist_dir.glob("*.whl"))
+        available_wheel_filenames.extend(whl.name for whl in wheels)
         for whl in wheels:
             with zipfile.ZipFile(whl) as zf:
                 # Check no bundled executable
@@ -351,6 +379,11 @@ def main() -> int:
                                 "ABI tag"
                             )
 
+    if available_wheel_filenames:
+        errors.extend(
+            wheel_family_errors(set(families), available_wheel_filenames)
+        )
+
     if errors:
         print("Release preflight FAILED:", file=sys.stderr)
         for e in errors:
@@ -372,6 +405,37 @@ def self_test() -> int:
 
     def check(name: str, condition: bool, detail: str = "") -> None:
         results.append((name, bool(condition), detail))
+
+    gil_wheel = "eggserve-0.2.5-cp311-abi3-manylinux_2_17_x86_64.whl"
+    free_threaded_wheel = (
+        "eggserve-0.2.5-cp314-cp314t-manylinux_2_17_x86_64.whl"
+    )
+    missing_ft = wheel_family_errors(
+        {"cp311", "cp314t"}, [gil_wheel]
+    )
+    check(
+        "missing-free-threaded-wheel",
+        len(missing_ft) == 1 and "cp314t" in missing_ft[0],
+        repr(missing_ft),
+    )
+    wrong_family = wheel_family_errors({"cp314t"}, [gil_wheel])
+    check(
+        "wrong-family-wheel",
+        len(wrong_family) == 1 and "cp314t" in wrong_family[0],
+        repr(wrong_family),
+    )
+    both_families = wheel_family_errors(
+        {"cp311", "cp314t"}, [gil_wheel, free_threaded_wheel]
+    )
+    check("both-wheel-families-present", both_families == [], repr(both_families))
+    gil_only = wheel_family_errors({"cp311"}, [gil_wheel])
+    check("gil-only-family-expected", gil_only == [], repr(gil_only))
+    missing_gil = wheel_family_errors({"cp311"}, [free_threaded_wheel])
+    check(
+        "missing-gil-wheel",
+        len(missing_gil) == 1 and "cp311" in missing_gil[0],
+        repr(missing_gil),
+    )
 
     check(
         "beta-expected-beta-present",

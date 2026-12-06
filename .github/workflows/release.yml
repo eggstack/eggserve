@@ -469,6 +469,10 @@ jobs:
             os: ubuntu-latest
             mode: native
             python-version: "3.15"
+          - name: "Linux x86_64 glibc (free-threaded)"
+            os: ubuntu-latest
+            mode: native
+            python-version: "3.14t"
           - name: "Linux aarch64 glibc"
             os: ubuntu-24.04-arm
             mode: native
@@ -494,10 +498,18 @@ jobs:
             os: macos-latest
             mode: native
             python-version: "3.11"
+          - name: "macOS arm64 (free-threaded)"
+            os: macos-latest
+            mode: native
+            python-version: "3.14t"
           - name: "Windows x86_64"
             os: windows-latest
             mode: native
             python-version: "3.11"
+          - name: "Windows x86_64 (free-threaded)"
+            os: windows-latest
+            mode: native
+            python-version: "3.14t"
           - name: "Windows ARM64"
             os: windows-11-arm
             mode: native
@@ -540,6 +552,12 @@ jobs:
           python -m eggserve --help >/dev/null
           python scripts/release_smoke.py
           python scripts/abi_smoke.py
+      - name: Verify installed free-threaded wheel stays GIL-free
+        if: matrix.python-version == '3.14t'
+        shell: bash
+        run: |
+          python -X gil=0 -W error::RuntimeWarning -c \
+            "import sys, eggserve._native; assert sys._is_gil_enabled() is False"
       - name: Install and smoke from index (musl Alpine container)
         if: matrix.mode == 'alpine'
         shell: bash
