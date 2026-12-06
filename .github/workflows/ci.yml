@@ -5,10 +5,41 @@ on:
     branches: [main]
   pull_request:
     branches: [main]
-  # Manual dispatch: the Plan 332 free-threaded soak is a workflow_call
-  # target in this workflow, so a maintainer can run the three-target soak
-  # without a separate dispatch surface.
+  # Manual dispatch. Plan 332's three-target free-threaded soak lives in
+  # `.github/workflows/free-threaded-soak.yml` as a reusable workflow; this
+  # trigger exposes it on a workflow that already exists on the default
+  # branch, which is what GitHub requires before a `workflow_dispatch` is
+  # accepted. The soak is skipped for the push and pull_request events.
   workflow_dispatch:
+    inputs:
+      release_run_id:
+        description: "Release workflow run id (publish_target: none) that produced the -ft wheels"
+        required: true
+        type: string
+      commit:
+        description: "Commit SHA of the promotion candidate (must equal the release run head SHA)"
+        required: true
+        type: string
+      duration:
+        description: "Soak seconds per target"
+        required: false
+        default: "120"
+        type: string
+      requests:
+        description: "Minimum requests per target"
+        required: false
+        default: "400"
+        type: string
+      workers:
+        description: "Client workers per target"
+        required: false
+        default: "8"
+        type: string
+      callbacks:
+        description: "max_python_callbacks for the runtime"
+        required: false
+        default: "8"
+        type: string
 
 concurrency:
   group: ci-${{ github.ref }}
@@ -257,3 +288,22 @@ jobs:
           python3.14t -m venv "$soak_venv"
           "$soak_venv/bin/python" -m pip install --disable-pip-version-check -q "$wheel_path"
           "$soak_venv/bin/python" -X gil=0 -W error::RuntimeWarning scripts/soak-python-free-threaded.py --requests 200 --workers 4 --duration 20 --callbacks 4 --require-provenance --commit "${{ github.sha }}" --wheel "$wheel_name" --host "${{ runner.name }}"
+
+  # Plan 332 work package B: the full three-target soak against the released
+  # `-ft` wheel bytes. The implementation lives in the reusable workflow so
+  # the same matrix serves both dispatch surfaces; this job only exposes it
+  # on a workflow that already exists on the default branch.
+  free-threaded-soak:
+    name: free-threaded-soak
+    if: github.event_name == 'workflow_dispatch'
+    permissions:
+      contents: read
+      actions: read
+    uses: ./.github/workflows/free-threaded-soak.yml
+    with:
+      release_run_id: ${{ inputs.release_run_id }}
+      commit: ${{ inputs.commit }}
+      duration: ${{ inputs.duration }}
+      requests: ${{ inputs.requests }}
+      workers: ${{ inputs.workers }}
+      callbacks: ${{ inputs.callbacks }}

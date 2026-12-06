@@ -19,7 +19,46 @@ name: Free-threaded contention soak
 # asserted here or anywhere in this milestone.
 
 on:
+  # Two entry points, one implementation.
+  #
+  # `workflow_dispatch` is the intended surface once this workflow exists on
+  # the default branch: a maintainer dispatches it directly. GitHub refuses
+  # a `workflow_dispatch` for a workflow file that is absent from the default
+  # branch, so until the file lands there the same jobs are reachable through
+  # the `workflow_call` entry point below, which the CI workflow exposes as a
+  # manual dispatch. Both paths run the identical matrix against the identical
+  # aggregate artifacts.
   workflow_dispatch:
+    inputs:
+      release_run_id:
+        description: "Release workflow run id (publish_target: none) that produced the -ft wheels"
+        required: true
+        type: string
+      commit:
+        description: "Commit SHA of the promotion candidate (must equal the release run head SHA)"
+        required: true
+        type: string
+      duration:
+        description: "Soak seconds per target"
+        required: false
+        default: "120"
+        type: string
+      requests:
+        description: "Minimum requests per target"
+        required: false
+        default: "400"
+        type: string
+      workers:
+        description: "Client workers per target"
+        required: false
+        default: "8"
+        type: string
+      callbacks:
+        description: "max_python_callbacks for the runtime"
+        required: false
+        default: "8"
+        type: string
+  workflow_call:
     inputs:
       release_run_id:
         description: "Release workflow run id (publish_target: none) that produced the -ft wheels"
