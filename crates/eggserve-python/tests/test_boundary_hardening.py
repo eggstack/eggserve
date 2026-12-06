@@ -380,11 +380,16 @@ class TestHandlerReturnContract(_TestServerBase):
 
     def test_handler_continues_after_previous_error(self):
         """Handler works correctly after a previous error."""
+        lock = threading.Lock()
         call_count = [0]
 
         def handler(req):
-            call_count[0] += 1
-            if call_count[0] == 1:
+            # Test-owned state is synchronized by the test's own lock, not by
+            # the GIL, so the assertion holds on the free-threaded family.
+            with lock:
+                call_count[0] += 1
+                count = call_count[0]
+            if count == 1:
                 raise ValueError("first call fails")
             return Response.text(200, "ok")
 

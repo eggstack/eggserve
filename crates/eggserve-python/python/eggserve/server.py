@@ -483,11 +483,16 @@ class HTTPServer:
         self._native_fast_path = self._check_native_fast_path(handler_class, factory)
         self.allow_reuse_address = False
         self.max_handler_response_bytes = max_handler_response_bytes
+        # Lifecycle state is guarded by one private re-entrant lock so a
+        # concurrent start/close pair has exactly one deterministic winner
+        # (Plan 331 work package D).
+        self._lifecycle_lock = threading.RLock()
         self._closed = False
         self._bind_and_activate = bind_and_activate
         self._stop_event = threading.Event()
-        self._serve_done = threading.Event()
-        self._serve_done.set()
+        # One completion event per ``serve_forever`` call: a serve loop that
+        # exits must not release another call's close wait.
+        self._serve_events = set()
         self._native = None
         self._bind = host
         self._public_bind = public_intent
@@ -586,6 +591,22 @@ class HTTPServer:
         return None
 
     def server_activate(self):
+        """Create the native runtime for this facade.
+
+        Exactly one native server is constructed per facade instance: a
+        concurrent call observes the existing runtime instead of building a
+        second one, and a call that races ``server_close`` is rejected with
+        ``RuntimeError("server is closed")`` instead of resurrecting a
+        closed server.
+        """
+        with self._lifecycle_lock:
+            if self._native is not None:
+                return
+            if self._closed:
+                raise RuntimeError("server is closed")
+            self._activate_native()
+
+    def _activate_native(self):
         if self._native is None:
             from eggserve._native import Server as _NativeServer
             root = "."
@@ -645,13 +666,15 @@ class HTTPServer:
         return result
 
     def _start(self):
-        if self._closed:
-            raise RuntimeError("server is closed")
-        self.server_activate()
-        if self._native.state == "created":
-            self._native.start()
-            self._native.wait_ready()
-            self._publish_native_address()
+        with self._lifecycle_lock:
+            if self._closed:
+                raise RuntimeError("server is closed")
+            self.server_activate()
+            native = self._native
+            if native is not None and native.state == "created":
+                native.start()
+                native.wait_ready()
+                self._publish_native_address()
 
     def _publish_native_address(self):
         host, port = _split_native_address(self._native.addr)
@@ -661,30 +684,58 @@ class HTTPServer:
 
     def serve_forever(self, poll_interval=0.5):
         del poll_interval
-        self._start()
-        native = self._native
-        stop_event = self._stop_event
-        self._serve_done.clear()
+        # Each call owns its completion event, so one serve loop exiting
+        # never releases another call's close wait (Plan 331 work package D).
+        done = threading.Event()
+        with self._lifecycle_lock:
+            if self._closed:
+                raise RuntimeError("server is closed")
+            self._serve_events.add(done)
         try:
+            self._start()
+            native = self._native
+            stop_event = self._stop_event
             stop_event.wait()
             if native is not None:
                 native.wait()
         finally:
-            self._serve_done.set()
+            done.set()
+            with self._lifecycle_lock:
+                self._serve_events.discard(done)
 
     def shutdown(self):
-        if self._native is not None:
-            self._native.shutdown()
-        self._stop_event.set()
+        with self._lifecycle_lock:
+            native = self._native
+            try:
+                if native is not None:
+                    native.shutdown()
+            finally:
+                # The stop event is released even when the native shutdown
+                # fails, so a serve loop can never be stranded by that failure.
+                self._stop_event.set()
 
     def server_close(self):
-        if self._native is not None:
-            self._native.shutdown()
-            self._stop_event.set()
-            self._serve_done.wait(5)
+        with self._lifecycle_lock:
+            # Mark closed first: a start that already passed the closed check
+            # must not resurrect the server after this point.
+            self._closed = True
+            native = self._native
             self._native = None
-        self._stop_event.set()
-        self._closed = True
+            try:
+                if native is not None:
+                    native.shutdown()
+            finally:
+                self._stop_event.set()
+                pending = list(self._serve_events)
+        # Wait outside the lifecycle lock: a serve loop needs the lock to
+        # release its completion event when it finishes. The total wait is
+        # bounded once, not once per serve loop.
+        deadline = time.monotonic() + 5.0
+        for event in pending:
+            remaining = deadline - time.monotonic()
+            if remaining <= 0:
+                break
+            event.wait(remaining)
 
     def handle_request(self):
         raise NotImplementedError("one-request mode is not exposed by the Rust runtime")

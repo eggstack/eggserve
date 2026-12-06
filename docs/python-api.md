@@ -182,6 +182,36 @@ server.wait()
   consumed`), and a concurrent `Tunnel.recv` raises
   `RuntimeError("concurrent Tunnel.recv is not supported")`. None of this
   depends on the GIL.
+- `BodySource` concurrent rule: a `BodySource` handed to two threads is
+  one-shot *in time*, not just in content. The first reader takes the body
+  and a second concurrent `read_all()`/`read_range()` raises
+  `BodySourceError` with the stable code `body_in_use` -- never a silently
+  empty or short body. Sequential re-reads are unchanged: each read seeks
+  explicitly and restores the body, so the same bytes come back every time.
+  While a read is in flight the metadata getters report `kind == "busy"`
+  with `length`/`range` of `None` instead of blocking.
+- Compatibility-facade lifecycle: one `eggserve.server` instance owns at
+  most one native runtime. Concurrent `server_activate()` calls observe the
+  existing runtime instead of building a second one, and a `server_close()`
+  that races a start is deterministic -- the start either wins and the close
+  shuts the runtime down, or the close wins and the start raises
+  `RuntimeError("server is closed")`. A closed server is never resurrected and
+  no native runtime is leaked. Every `serve_forever()` call owns its own
+  completion event, so one call exiting never releases another call's close
+  wait.
+- `AsyncServer.track(task)` is loop-thread-only: it must be called from the
+  event loop that started the server. A foreign thread raises `RuntimeError`
+  instead of mutating the task set from outside the loop, so `shutdown()`
+  cannot miss a task that was registered concurrently with it.
+- Runtime envelope: the runtime is a single 2-worker Tokio runtime that
+  carries listeners, body producers, and handler waits. The observed
+  envelope under `max_python_callbacks=8` with mixed body uploads and
+  streamed responses is admission-bounded, not deadlock-bounded: measured
+  peak concurrent callbacks stayed at or below the configured limit on both
+  wheel families, requests past the limit were refused with a deterministic
+  503 rather than queued, and no measurement showed a stuck handler or a
+  starved producer. There is no public worker-count knob; a change to the
+  worker shape needs its own decision.
 
 The six-class `eggserve.server` façade is the primary stdlib-shaped surface;
 `eggserve.lowlevel` is the public runtime/service substrate for downstream

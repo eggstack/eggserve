@@ -1053,7 +1053,23 @@ class AsyncServer:
 
         Tracked tasks are cancelled on `shutdown` (deterministic, no
         orphans). Untracked background tasks may outlive shutdown (discouraged).
+
+        Loop-thread affinity: `track` must be called from the event loop that
+        started this server. A foreign thread raises `RuntimeError` instead of
+        mutating the task set from outside the loop, so `shutdown` can never
+        miss a task that was registered concurrently with it.
         """
+        loop = self._loop
+        if loop is None:
+            raise RuntimeError("AsyncServer.track() requires a started AsyncServer")
+        try:
+            running = asyncio.get_running_loop()
+        except RuntimeError:
+            running = None
+        if running is not loop:
+            raise RuntimeError(
+                "AsyncServer.track() must be called from the event loop that started it"
+            )
         self._tasks.add(task)
 
         def _done(t):

@@ -29,6 +29,8 @@ already-opened file capability rather than a path to reopen.
 
 Python wrapper types (`#[pyclass(frozen)]`) are frozen/immutable but are not `Send`/`Sync` in the Rust sense. On GIL-enabled builds Python's GIL serializes access; on free-threaded 3.14t builds the same types stay one-shot/single-consumer and raise typed contention errors rather than becoming thread-safe.
 
+One-shot and single-consumer surfaces fail **typed** under contention on both wheel families, and never return a silently empty or short body: a concurrent request-body read raises `RequestBodyConsumedError`, a concurrent `BodyChunkIterator.__next__` raises PyO3's borrow `RuntimeError`, and a concurrent `Tunnel.recv` raises `RuntimeError("concurrent Tunnel.recv is not supported")`. A concurrent `BodySource.read_all()`/`read_range()` raises `BodySourceError` instead of returning empty bytes. Sequential re-reads keep working exactly as before.
+
 ### Exception classes, fields, and messages
 
 Python exception classes and their field names are stable. Exception message strings are not stable and may change between releases.
