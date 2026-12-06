@@ -447,6 +447,23 @@ def _validate_static_metadata(default_content_type, extra_response_headers):
     return default_content_type, result
 
 
+def _extensions_map_for(handler):
+    """Return the extension map that applies to ``handler``.
+
+    While serving, the map is the snapshot taken when the server was
+    configured, so a later class-attribute mutation does not change the
+    served Content-Type (Plan 337 work package E). ``guess_type`` is also
+    part of the public stdlib-shaped surface and is commonly called unbound
+    with a class as ``self``; that call has no server configuration, so it
+    falls back to the class attribute.
+    """
+    server = getattr(handler, "server", None)
+    static_config = getattr(server, "_static_config", None)
+    if isinstance(static_config, dict) and "extensions_map" in static_config:
+        return static_config["extensions_map"]
+    return getattr(handler, "extensions_map", {})
+
+
 class HTTPServer:
     """Serial ``http.server.HTTPServer``-compatible facade."""
 
@@ -752,7 +769,14 @@ class HTTPServer:
 
 
 class ThreadingHTTPServer(HTTPServer):
-    """Concurrent bounded-handler variant of :class:`HTTPServer`."""
+    """Concurrent bounded-handler variant of :class:`HTTPServer`.
+
+    ``max_workers`` bounds native callback admission, exactly like
+    ``max_python_callbacks``; it does not create Python threads. Handlers run
+    on native worker threads, so ``threading.current_thread()`` is not the
+    caller's thread, thread-local cleanup does not happen at request end, and
+    there are no daemon-thread semantics to rely on.
+    """
 
     def __init__(self, server_address, RequestHandlerClass, bind_and_activate=True,
                  *, max_workers=8, max_request_body_bytes=1024 * 1024,
@@ -813,8 +837,9 @@ class SimpleHTTPRequestHandler(BaseHTTPRequestHandler):
     """Secure static handler with a familiar stdlib-compatible shape.
 
     Filesystem resolution and response construction are delegated to the Rust
-    ``SecureRoot``/``StaticResponder``. Policies are captured when the server
-    is configured; later class-attribute mutation does not affect serving.
+    ``SecureRoot``/``StaticResponder``. Policies -- including
+    ``extensions_map`` -- are captured when the server is configured; later
+    class-attribute mutation does not affect serving.
     """
 
     directory = None
@@ -865,8 +890,12 @@ class SimpleHTTPRequestHandler(BaseHTTPRequestHandler):
     def guess_type(self, path):
         suffix = os.fspath(path).rsplit("/", 1)[-1].rsplit(".", 1)[-1]
         key = f".{suffix.lower()}" if suffix else ""
-        if key in self.extensions_map:
-            return self.extensions_map[key]
+        # The extension map is captured when the server is configured, so a
+        # later class-attribute mutation is not observable and the class dict
+        # is not read again on every request (Plan 337 work package E).
+        extensions_map = _extensions_map_for(self)
+        if key in extensions_map:
+            return extensions_map[key]
         builtin = {
             ".html": "text/html; charset=utf-8",
             ".htm": "text/html; charset=utf-8",

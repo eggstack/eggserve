@@ -54,7 +54,11 @@ filesystem operations. They must be strings without prohibited header
 characters; invalid values fail closed with a generic 500. `extensions_map`
 also applies to native-selected index files. A subclass `guess_type()` hook is
 defined for direct file targets with a suffix, not for index names resolved
-only inside Rust.
+only inside Rust. The extension map is captured when the server is
+configured, like the other static policies: a later class-attribute
+mutation does not change the served Content-Type, and the class dictionary
+is not read again on every request. A subclass `guess_type()` override is
+still consulted per request.
 
 Unknown suffixes use `SimpleHTTPRequestHandler.default_content_type`, which
 defaults to `application/octet-stream`. `extra_response_headers` accepts an
@@ -166,7 +170,12 @@ server.wait()
   empty-chunk branch, so a `b""`-yielding iterator stops. A Python
   `__next__` that blocks indefinitely cannot be interrupted: the thread may
   outlive the request and server shutdown, holding its permit until it
-  returns.
+  returns. A plain iterable is single-consumer: handing the same iterator
+  to two concurrent `Response.stream` requests lets both producers advance
+  it, so the payload is split between the two responses and the split is
+  unspecified. The runtime neither duplicates nor drops chunks and raises
+  no typed error for it, unlike the native one-shot types -- the caller
+  owns the iterable.
 - Interpreter/networking split: Rust owns I/O; at most
   `max_python_callbacks` handlers run concurrently; in-flight admission is
   held before the callback permit. Timeouts close the HTTP request but cannot
@@ -203,6 +212,10 @@ server.wait()
   event loop that started the server. A foreign thread raises `RuntimeError`
   instead of mutating the task set from outside the loop, so `shutdown()`
   cannot miss a task that was registered concurrently with it.
+- `ThreadingHTTPServer(max_workers=N)` bounds native callback admission, not
+  Python threads. Handlers run on native worker threads: no daemon threads
+  are created, `threading.current_thread()` is not the caller's thread, and
+  thread-local cleanup does not happen at the end of a request.
 - Runtime envelope: the runtime is a single 2-worker Tokio runtime that
   carries listeners, body producers, and handler waits. The observed
   envelope under `max_python_callbacks=8` with mixed body uploads and

@@ -58,8 +58,11 @@ runtime-owned headers.
 Both paths use Rust for socket ownership, request parsing, framing, timeouts,
 path confinement, and file streaming. The callback path is synchronous;
 `ThreadingHTTPServer(max_workers=N)` provides bounded callback concurrency.
-When the native fast path is active, `HTTPServer`/`HTTPSServer` are effectively
-limited to one connection and `ThreadingHTTPServer(N)`/
+The bound is native callback admission, not Python threads: no daemon
+threads are created, a handler does not run on a `threading.Thread` the
+caller owns, and thread-local cleanup does not happen at the end of a
+request. When the native fast path is active, `HTTPServer`/`HTTPSServer` are
+effectively limited to one connection and `ThreadingHTTPServer(N)`/
 `ThreadingHTTPSServer(N)` to `N` through native admission control.
 
 On free-threaded CPython 3.14t (Beta; Linux x86_64 glibc, macOS arm64, and
@@ -67,9 +70,13 @@ Windows x86_64 only), that bound is true parallelism rather than
 execution serialized by the GIL: up to `max_workers` handlers and the
 bounded `Response.stream` producers may run Python at once. Handlers that
 share mutable state must synchronize it themselves; `max_workers=1` restores
-serialization. One-shot bodies, iterators, responses, and tunnels remain
-single-consumer and raise the typed contention errors (see
-`docs/python-api.md`). GIL-enabled behavior is unchanged.
+serialization. The native one-shot types -- `RequestBody`,
+`BodyChunkIterator`, response bodies, and `Tunnel` -- remain single-consumer
+and raise the typed contention errors (see `docs/python-api.md`). A plain
+Python iterable handed to `Response.stream` has no such guard: two
+concurrent responses that share one iterator split the payload between them,
+and the runtime raises no typed error for it, so the caller owns the
+iterable. GIL-enabled behavior is unchanged.
 
 ## Source-familiar behavior
 
@@ -90,7 +97,10 @@ small `http.server` handler:
 - `SimpleHTTPRequestHandler(directory=...)`, `GET`/`HEAD` static semantics,
   ranges, conditional requests, index selection, and bounded `guess_type()` /
   `extensions_map`, `default_content_type`, and ordered
-  `extra_response_headers` metadata hooks;
+  `extra_response_headers` metadata hooks; `extensions_map` is captured when
+  the server is configured, so a later class-attribute mutation does not
+  change the served Content-Type, while a subclass `guess_type()` override
+  is still consulted per request;
 - rustls-backed `HTTPSServer` and `ThreadingHTTPSServer` with PEM paths and
   HTTP/1.1 ALPN only.
 

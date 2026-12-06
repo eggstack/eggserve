@@ -16,14 +16,18 @@ use eggserve_primitives::body::BodySource;
 // it. The bridge names the leaf directly. `StaticPolicy` stays
 // primitives-owned.
 
-use super::*;
 use super::static_responder::validate_response_status;
+use super::*;
 
 /// Python-facing response with one-shot body ownership.
 ///
 /// Reusing or concurrently taking the body raises the existing one-shot
-/// errors on GIL-enabled and free-threaded interpreters alike; the interior
-/// mutex is structural and is not a cross-thread sharing contract.
+/// errors on GIL-enabled and free-threaded interpreters alike. The interior
+/// mutex serializes access while a body is cloned, but does not coordinate
+/// reads from returned file bodies. `FileFull` and `FileRange` clones
+/// duplicate OS handles that share one file offset, so concurrent reads can
+/// interleave or truncate bytes without a typed error. Do not share or read
+/// file-body clones concurrently; serialize those reads externally.
 #[pyclass(frozen, name = "Response")]
 pub struct PyResponse {
     #[pyo3(get)]
@@ -69,9 +73,7 @@ impl std::fmt::Debug for PyResponseBody {
             Self::Empty => write!(f, "Empty"),
             Self::Bytes(b) => f.debug_tuple("Bytes").field(&b.len()).finish(),
             Self::BodySource(s) => f.debug_tuple("BodySource").field(&s.kind()).finish(),
-            Self::Stream {
-                content_length, ..
-            } => f
+            Self::Stream { content_length, .. } => f
                 .debug_struct("Stream")
                 .field("content_length", content_length)
                 .finish_non_exhaustive(),
@@ -120,11 +122,7 @@ impl PyResponse {
 
     #[staticmethod]
     #[pyo3(signature = (status, text, headers=None))]
-    fn text(
-        status: u16,
-        text: String,
-        headers: Option<HashMap<String, String>>,
-    ) -> PyResult<Self> {
+    fn text(status: u16, text: String, headers: Option<HashMap<String, String>>) -> PyResult<Self> {
         validate_response_status(status)?;
         let mut h = headers.unwrap_or_default();
         h.entry("content-type".to_string())
@@ -191,10 +189,7 @@ impl PyResponse {
         // TypeError at construction rather than truncated streams.
         if PyIterator::from_object(iterable.bind(py)).is_err() {
             // Coroutine/async-generator producers are explicitly unsupported.
-            let is_awaitable = iterable
-                .bind(py)
-                .hasattr("__await__")
-                .unwrap_or(false)
+            let is_awaitable = iterable.bind(py).hasattr("__await__").unwrap_or(false)
                 || iterable.bind(py).hasattr("__anext__").unwrap_or(false);
             if is_awaitable {
                 return Err(pyo3::exceptions::PyTypeError::new_err(
@@ -217,8 +212,14 @@ impl PyResponse {
     }
 
     /// Returns a clone of the body. The first call extracts; subsequent
-    /// calls re-clone from internal state. For hot paths, use the
-    /// internal conversion directly.
+    /// calls re-clone from internal state. For `FileFull` and `FileRange`
+    /// bodies, `File::try_clone` duplicates the OS handle but shares the open
+    /// file description and its offset: reads and seeks through any returned
+    /// clone advance the offset observed by the others. Concurrent reads can
+    /// interleave or truncate bytes without a typed error. Serialize file-body
+    /// reads externally; this bridge does not detect concurrent use. Empty and
+    /// byte-body clones copy their contents. For hot paths, use the internal
+    /// conversion directly.
     #[getter]
     fn body(&self) -> PyResult<ServerBodySource> {
         let body = self.body.lock().map_err(|_| {
@@ -305,10 +306,7 @@ impl PyResponse {
         if PyIterator::from_object(iterable.bind(py)).is_err() {
             // Coroutine/async-generator producers are explicitly unsupported
             // (same tailored hint as `stream`).
-            let is_awaitable = iterable
-                .bind(py)
-                .hasattr("__await__")
-                .unwrap_or(false)
+            let is_awaitable = iterable.bind(py).hasattr("__await__").unwrap_or(false)
                 || iterable.bind(py).hasattr("__anext__").unwrap_or(false);
             if is_awaitable {
                 return Err(pyo3::exceptions::PyTypeError::new_err(
@@ -354,3 +352,53 @@ impl PyResponse {
     }
 }
 
+#[cfg(test)]
+mod tests {
+    use std::fs::{File, OpenOptions};
+    use std::io::{Read, Write};
+    use std::path::PathBuf;
+    use std::sync::atomic::{AtomicUsize, Ordering};
+
+    static TEMP_FILE_SEQUENCE: AtomicUsize = AtomicUsize::new(0);
+
+    struct RemoveOnDrop(PathBuf);
+
+    impl Drop for RemoveOnDrop {
+        fn drop(&mut self) {
+            let _ = std::fs::remove_file(&self.0);
+        }
+    }
+
+    /// `PyResponse::body()` uses `File::try_clone` for `FileFull` and
+    /// `FileRange`; this sub-unit test records the standard-library shared
+    /// offset behavior that those returned body handles inherit.
+    #[test]
+    fn file_try_clone_shares_read_offset() {
+        let sequence = TEMP_FILE_SEQUENCE.fetch_add(1, Ordering::Relaxed);
+        let path = std::env::temp_dir().join(format!(
+            "eggserve-response-body-clone-{}-{sequence}.tmp",
+            std::process::id()
+        ));
+        {
+            let mut writer = OpenOptions::new()
+                .write(true)
+                .create_new(true)
+                .open(&path)
+                .expect("create unique test file");
+            writer.write_all(b"abcdefgh").expect("write test file");
+        }
+        let _remove_on_drop = RemoveOnDrop(path.clone());
+
+        let mut original = File::open(&path).expect("open test file");
+        let mut clone = original.try_clone().expect("clone file handle");
+        let mut first = [0; 4];
+        original
+            .read_exact(&mut first)
+            .expect("read original handle");
+        let mut second = [0; 4];
+        clone.read_exact(&mut second).expect("read cloned handle");
+
+        assert_eq!(&first, b"abcd");
+        assert_eq!(&second, b"efgh");
+    }
+}

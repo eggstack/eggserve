@@ -18,8 +18,8 @@ use eggserve_primitives::canonical::Response as CanonicalResponse;
 // it. The bridge names the leaf directly. `StaticPolicy` stays
 // primitives-owned.
 
-use super::*;
 use super::response_bridge::PyResponseBody;
+use super::*;
 
 #[pyclass(frozen, from_py_object, name = "TunnelRequest")]
 #[derive(Debug, Clone)]
@@ -125,17 +125,17 @@ impl PyTunnelCapability {
             })?;
         }
 
-        let lifecycle = self.lifecycle.clone().ok_or_else(|| {
-            pyo3::exceptions::PyRuntimeError::new_err("no lifecycle for tunnel")
-        })?;
+        let lifecycle = self
+            .lifecycle
+            .clone()
+            .ok_or_else(|| pyo3::exceptions::PyRuntimeError::new_err("no lifecycle for tunnel"))?;
         let shuttle_lifecycle = lifecycle.clone();
         // Bounded duplex shuttle: runtime `TunnelIo` <-> Python channels.
         // `to_python`: runtime reads from transport, Python `recv`s.
         // `to_runtime`: Python `send`s, runtime writes to transport.
         let (to_python_tx, to_python_rx) =
             mpsc::channel::<Result<Vec<u8>, String>>(TUNNEL_CHANNEL_BOUND);
-        let (to_runtime_tx, mut to_runtime_rx) =
-            mpsc::channel::<Vec<u8>>(TUNNEL_CHANNEL_BOUND);
+        let (to_runtime_tx, mut to_runtime_rx) = mpsc::channel::<Vec<u8>>(TUNNEL_CHANNEL_BOUND);
         let to_python_rx = Arc::new(std::sync::Mutex::new(Some(to_python_rx)));
         let to_runtime_tx = Arc::new(std::sync::Mutex::new(Some(to_runtime_tx)));
 
@@ -213,7 +213,9 @@ impl PyTunnelCapability {
         // `headers` dict is first-wins for compatibility; ordered extras
         // preserve duplicates for the canonical conversion below.
         for (n, v) in &extra {
-            headers_map.entry(n.to_ascii_lowercase()).or_insert_with(|| v.clone());
+            headers_map
+                .entry(n.to_ascii_lowercase())
+                .or_insert_with(|| v.clone());
         }
         {
             let mut slot = self.handshake_slot.lock().map_err(|_| {
@@ -240,8 +242,7 @@ impl PyTunnelCapability {
 ///
 /// Factored out of the `PyTunnel` field so the type reads as a name instead of
 /// a nested generic.
-pub(super) type PyTunnelRx =
-    Arc<std::sync::Mutex<Option<mpsc::Receiver<Result<Vec<u8>, String>>>>>;
+pub(super) type PyTunnelRx = Arc<std::sync::Mutex<Option<mpsc::Receiver<Result<Vec<u8>, String>>>>>;
 
 #[pyclass(frozen, name = "Tunnel")]
 pub struct PyTunnel {
@@ -256,6 +257,24 @@ pub struct PyTunnel {
     recv_in_flight: AtomicBool,
 }
 
+struct RecvInFlightGuard<'a> {
+    flag: &'a AtomicBool,
+}
+
+impl<'a> RecvInFlightGuard<'a> {
+    fn try_acquire(flag: &'a AtomicBool) -> Option<Self> {
+        flag.compare_exchange(false, true, Ordering::AcqRel, Ordering::Acquire)
+            .ok()
+            .map(|_| RecvInFlightGuard { flag })
+    }
+}
+
+impl Drop for RecvInFlightGuard<'_> {
+    fn drop(&mut self) {
+        self.flag.store(false, Ordering::Release);
+    }
+}
+
 impl std::fmt::Debug for PyTunnel {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.debug_struct("PyTunnel").finish_non_exhaustive()
@@ -266,10 +285,7 @@ impl std::fmt::Debug for PyTunnel {
 impl PyTunnel {
     fn is_closed(&self) -> bool {
         self.closed.load(Ordering::Acquire)
-            || self
-                .lifecycle
-                .as_ref()
-                .is_some_and(|lc| lc.is_cancelled())
+            || self.lifecycle.as_ref().is_some_and(|lc| lc.is_cancelled())
     }
 
     /// Blocking receive (GIL released during wait).
@@ -290,15 +306,10 @@ impl PyTunnel {
         // Plan 333: claim the single blocking wait before touching the
         // receiver, so a racing caller gets an explicit contention error
         // instead of the terminal-looking "tunnel already closed".
-        if self
-            .recv_in_flight
-            .compare_exchange(false, true, Ordering::AcqRel, Ordering::Acquire)
-            .is_err()
-        {
-            return Err(pyo3::exceptions::PyRuntimeError::new_err(
-                "concurrent Tunnel.recv is not supported",
-            ));
-        }
+        let _recv_guard =
+            RecvInFlightGuard::try_acquire(&self.recv_in_flight).ok_or_else(|| {
+                pyo3::exceptions::PyRuntimeError::new_err("concurrent Tunnel.recv is not supported")
+            })?;
         let result = (|| -> PyResult<Option<Bound<'py, PyBytes>>> {
             // Take the receiver out for one blocking wait, then put back unless
             // terminal. `std` Mutex guard cannot be held across `block_on`.
@@ -329,7 +340,6 @@ impl PyTunnel {
                 }
             }
         })();
-        self.recv_in_flight.store(false, Ordering::Release);
         result
     }
 
@@ -357,9 +367,9 @@ impl PyTunnel {
                 .to_runtime_tx
                 .lock()
                 .map_err(|_| pyo3::exceptions::PyRuntimeError::new_err("tunnel lock poisoned"))?;
-            guard.clone().ok_or_else(|| {
-                pyo3::exceptions::PyRuntimeError::new_err("tunnel already closed")
-            })?
+            guard
+                .clone()
+                .ok_or_else(|| pyo3::exceptions::PyRuntimeError::new_err("tunnel already closed"))?
         };
         py.detach(|| tx.blocking_send(data)).map_err(|_| {
             self.closed.store(true, Ordering::Release);
@@ -382,5 +392,29 @@ impl PyTunnel {
 
     fn __repr__(&self) -> String {
         format!("<Tunnel closed={}>", self.is_closed())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::RecvInFlightGuard;
+    use std::panic::{catch_unwind, AssertUnwindSafe};
+    use std::sync::atomic::{AtomicBool, Ordering};
+
+    #[test]
+    fn recv_guard_resets_after_unwind_and_allows_retry() {
+        let flag = AtomicBool::new(false);
+        let panic = catch_unwind(AssertUnwindSafe(|| {
+            let _guard = RecvInFlightGuard::try_acquire(&flag)
+                .expect("test should acquire the same guard used by recv");
+            panic!("simulated panic in the recv wait");
+        }));
+
+        assert!(panic.is_err());
+        assert!(!flag.load(Ordering::Acquire));
+        assert!(
+            RecvInFlightGuard::try_acquire(&flag).is_some(),
+            "a later recv should not be rejected as concurrent"
+        );
     }
 }
