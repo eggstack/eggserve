@@ -24,7 +24,9 @@ Usage:
 
     python3.14t scripts/soak-python-free-threaded.py --self-test
     python3.14t scripts/soak-python-free-threaded.py \
-        --requests 400 --workers 8 --duration 120 --json /tmp/soak-1.json
+        --requests 400 --workers 8 --duration 120 \
+        --wheel dist/eggserve-cp314-cp314t.whl --require-provenance \
+        --json /tmp/soak-1.json
 """
 
 import argparse
@@ -35,10 +37,12 @@ import platform
 import queue
 import resource
 import socket
+import subprocess
 import sys
 import sysconfig
 import threading
 import time
+from pathlib import Path
 
 HTTP_SCENARIOS = ("post", "stream", "race", "iter")
 SCENARIOS = HTTP_SCENARIOS + ("tunnel", "disconnect")
@@ -200,17 +204,99 @@ def _peak_rss_bytes():
     return int(usage) * 1024
 
 
-def _interpreter():
+def _interpreter_build():
+    return sys.version.replace("\n", " ")
+
+
+def _git_commit():
+    """Return the checkout HEAD SHA, or None outside a checkout."""
+    repo_root = Path(__file__).resolve().parent.parent
+    try:
+        result = subprocess.run(
+            ["git", "rev-parse", "HEAD"],
+            cwd=repo_root,
+            check=True,
+            capture_output=True,
+            text=True,
+        )
+    except (OSError, subprocess.SubprocessError):
+        return None
+    return result.stdout.strip() or None
+
+
+def _timestamp():
+    return time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
+
+
+def _interpreter(build=None):
+    gil_probe = getattr(sys, "_is_gil_enabled", None)
     return {
         "implementation": sys.implementation.name,
         "version": platform.python_version(),
-        "build": sys.version.replace("\n", " "),
+        "build": build if build is not None else _interpreter_build(),
+        "executable": sys.executable,
         "platform": sysconfig.get_platform(),
         "machine": platform.machine(),
         "os": platform.platform(),
         "gil_disabled_build": bool(sysconfig.get_config_var("Py_GIL_DISABLED")),
+        "gil_enabled_probe_available": callable(gil_probe),
+        "gil_enabled_probe": _gil_enabled(),
         "debug_build": bool(sysconfig.get_config_var("Py_DEBUG")),
     }
+
+
+PROVENANCE_FIELDS = (
+    "commit", "wheel", "host", "interpreter", "started_at", "ended_at"
+)
+
+
+def validate_provenance(record):
+    """Validate the required top-level and interpreter provenance fields."""
+    if not isinstance(record, dict):
+        return ["record must be an object"]
+
+    problems = []
+    for field in PROVENANCE_FIELDS:
+        if field not in record:
+            problems.append("missing provenance field: " + field)
+        elif field != "interpreter" and (
+            not isinstance(record[field], str) or not record[field].strip()
+        ):
+            problems.append("empty or invalid provenance field: " + field)
+
+    interpreter = record.get("interpreter")
+    if not isinstance(interpreter, dict):
+        problems.append("interpreter provenance must be an object")
+    else:
+        for field in ("build", "executable"):
+            if field not in interpreter:
+                problems.append("missing interpreter provenance field: " + field)
+            elif (
+                not isinstance(interpreter[field], str)
+                or not interpreter[field].strip()
+            ):
+                problems.append("empty or invalid interpreter provenance field: " + field)
+        for field in ("gil_disabled_build", "gil_enabled_probe_available"):
+            if field not in interpreter:
+                problems.append("missing interpreter provenance field: " + field)
+            elif type(interpreter[field]) is not bool:
+                problems.append("invalid interpreter provenance field: " + field)
+        if "gil_enabled_probe" not in interpreter:
+            problems.append("missing interpreter provenance field: gil_enabled_probe")
+        elif (
+            interpreter["gil_enabled_probe"] is not None
+            and type(interpreter["gil_enabled_probe"]) is not bool
+        ):
+            problems.append("invalid interpreter provenance field: gil_enabled_probe")
+    return problems
+
+
+def finalize_record(record, require_provenance):
+    """Apply the optional fail-closed provenance check and qualification rule."""
+    if require_provenance:
+        record["problems"].extend(validate_provenance(record))
+    record["qualified"] = not record["problems"]
+    return record
 
 
 class Phase:
@@ -615,8 +701,12 @@ def _empty_record(args):
     return {
         "plan": "334",
         "tool": "soak-python-free-threaded",
+        "commit": args.commit,
+        "wheel": args.wheel,
+        "host": args.host,
         "started_at": None,
-        "interpreter": _interpreter(),
+        "ended_at": None,
+        "interpreter": _interpreter(args.interpreter),
         "gil": {
             "disabled_build": bool(sysconfig.get_config_var("Py_GIL_DISABLED")),
             "enabled_before": None,
@@ -642,7 +732,7 @@ def _empty_record(args):
 
 def run(args):
     record = _empty_record(args)
-    record["started_at"] = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
+    record["started_at"] = _timestamp()
     record["gil"]["enabled_before"] = _gil_enabled()
     stats = Stats()
     started = time.monotonic()
@@ -696,10 +786,12 @@ def run(args):
             "request budget not met: %d < %d"
             % (record["totals"]["http_requests"], args.requests)
         )
+    if record["gil"]["enabled_before"] is not False:
+        record["problems"].append("GIL state before the run is not False")
     if record["gil"]["enabled_after"] is not False:
         record["problems"].append("GIL state after the run is not False")
-    record["qualified"] = not record["problems"]
-    return record
+    record["ended_at"] = _timestamp()
+    return finalize_record(record, args.require_provenance)
 
 
 def validate_args(args):
@@ -728,6 +820,24 @@ def parse_args(argv=None):
         action="store_true",
         help="run the bookkeeping and fixture self-tests, then exit",
     )
+    parser.add_argument(
+        "--commit", default=_git_commit(),
+        help="commit SHA (default: checkout HEAD when available)",
+    )
+    parser.add_argument(
+        "--wheel", default=None, help="wheel filename or path under test",
+    )
+    parser.add_argument(
+        "--host", default=platform.node(), help="host name (default: platform.node())",
+    )
+    parser.add_argument(
+        "--interpreter", default=_interpreter_build(),
+        help="interpreter build string (default: current build)",
+    )
+    parser.add_argument(
+        "--require-provenance", action="store_true",
+        help="fail the run if any provenance field is missing or empty",
+    )
     parser.add_argument("--requests", type=int, default=400)
     parser.add_argument("--workers", type=int, default=8)
     parser.add_argument("--duration", type=float, default=120.0)
@@ -748,6 +858,11 @@ def _valid_namespace():
         max_body_bytes=1048576,
         json=None,
         self_test=False,
+        commit="self-test-sha",
+        wheel="eggserve-0-cp314-cp314t-test.whl",
+        host=platform.node() or "self-test-host",
+        interpreter=_interpreter_build(),
+        require_provenance=False,
     )
 
 
@@ -850,12 +965,19 @@ def self_test():
     )
 
     record = _empty_record(_valid_namespace())
+    record["started_at"] = "2026-12-06T00:00:00Z"
+    record["ended_at"] = "2026-12-06T00:00:01Z"
     encoded = json.dumps(record, sort_keys=True)
     decoded = json.loads(encoded)
     required = {
         "plan",
         "tool",
+        "commit",
+        "wheel",
+        "host",
         "interpreter",
+        "started_at",
+        "ended_at",
         "gil",
         "config",
         "phases",
@@ -865,6 +987,37 @@ def self_test():
         "qualified",
     }
     check("record-shape", required.issubset(decoded))
+    check(
+        "provenance-complete-record-validates",
+        validate_provenance(decoded) == [],
+        repr(validate_provenance(decoded)),
+    )
+    missing_record = json.loads(encoded)
+    del missing_record["wheel"]
+    missing_errors = validate_provenance(missing_record)
+    check(
+        "provenance-missing-field-fails-validation",
+        any("wheel" in error for error in missing_errors),
+        repr(missing_errors),
+    )
+    empty_record = json.loads(encoded)
+    empty_record["host"] = " "
+    empty_errors = validate_provenance(empty_record)
+    check(
+        "provenance-empty-field-fails-validation",
+        any("host" in error for error in empty_errors),
+        repr(empty_errors),
+    )
+    required_run = json.loads(encoded)
+    required_run.pop("wheel")
+    required_run["problems"] = []
+    finalize_record(required_run, True)
+    check(
+        "require-provenance-run-fails-when-unavailable",
+        not required_run["qualified"]
+        and any("wheel" in problem for problem in required_run["problems"]),
+        repr(required_run["problems"]),
+    )
 
     namespace = _valid_namespace()
     check("validate-accepts", validate_args(namespace) == [])

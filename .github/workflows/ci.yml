@@ -234,5 +234,22 @@ jobs:
         run: python -m pip install maturin==1.14.1
       - name: Free-threaded compile check
         run: PYTHON=python3.14t bash scripts/check-python-free-threaded-compile.sh
-      - name: Build, install, smoke, and test free-threaded wheel
-        run: PYTHON=python3.14t bash scripts/test-python-wheel.sh
+      - name: Build, install, smoke, test, and bounded-soak free-threaded wheel
+        run: |
+          set -euo pipefail
+          wheel_dir="$RUNNER_TEMP/eggserve-free-threaded-wheels"
+          mkdir -p "$wheel_dir"
+          (cd crates/eggserve-python && python3.14t -m maturin build --profile dist --interpreter python3.14t -o "$wheel_dir")
+          shopt -s nullglob
+          wheels=("$wheel_dir"/*.whl)
+          if [ "${#wheels[@]}" -ne 1 ]; then
+            echo "expected exactly one built wheel, found ${#wheels[@]}" >&2
+            exit 1
+          fi
+          wheel_path="${wheels[0]}"
+          wheel_name="${wheel_path##*/}"
+          WHEEL_PATH="$wheel_path" PYTHON=python3.14t bash scripts/test-python-wheel.sh
+          soak_venv="$RUNNER_TEMP/eggserve-free-threaded-soak"
+          python3.14t -m venv "$soak_venv"
+          "$soak_venv/bin/python" -m pip install --disable-pip-version-check -q "$wheel_path"
+          "$soak_venv/bin/python" -X gil=0 -W error::RuntimeWarning scripts/soak-python-free-threaded.py --requests 200 --workers 4 --duration 20 --callbacks 4 --require-provenance --commit "${{ github.sha }}" --wheel "$wheel_name" --host "${{ runner.name }}"
