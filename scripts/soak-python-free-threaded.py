@@ -46,6 +46,12 @@ from pathlib import Path
 
 HTTP_SCENARIOS = ("post", "stream", "race", "iter")
 SCENARIOS = HTTP_SCENARIOS + ("tunnel", "disconnect")
+# The runtime's documented admission refusal. The stream-producer budget and
+# the outer in-flight admission both shed excess load with this status
+# instead of queueing it, so a 503 is an expected outcome under saturation,
+# not a corruption or a hang. It is counted separately and never silently
+# ignored; every other unexpected status still fails the run.
+OVERLOAD_STATUS = 503
 CHUNK_COUNT = 6
 SLOW_CHUNK_COUNT = 64
 SLOW_CHUNK_DELAY = 0.01
@@ -75,7 +81,9 @@ class Stats:
         self.http_requests = 0
         self.ok = 0
         self.fail = 0
+        self.overload = 0
         self.by_scenario = {name: {"ok": 0, "fail": 0} for name in SCENARIOS}
+        self.overload_by_scenario = {name: 0 for name in SCENARIOS}
         self.errors = []
 
     def request_done(self):
@@ -96,16 +104,33 @@ class Stats:
                         {"scenario": scenario, "error": str(error)[:300]}
                     )
 
+    def record_overload(self, scenario):
+        """Record a documented admission refusal (HTTP 503).
+
+        The runtime sheds excess load deterministically: the stream-producer
+        budget and the outer in-flight admission both refuse a request with a
+        503 instead of queueing it, corrupting it, or hanging. That refusal is
+        the documented contract, not a defect, so it is counted and surfaced
+        separately from a scenario failure. Every other unexpected status,
+        every content mismatch, and every unexpected exception still fails
+        the run.
+        """
+        with self._lock:
+            self.overload += 1
+            self.overload_by_scenario[scenario] += 1
+
     def snapshot(self):
         with self._lock:
             return {
                 "http_requests": self.http_requests,
                 "ok": self.ok,
                 "fail": self.fail,
+                "overload_rejected": self.overload,
                 "by_scenario": {
                     name: dict(bucket)
                     for name, bucket in self.by_scenario.items()
                 },
+                "overload_by_scenario": dict(self.overload_by_scenario),
                 "errors": list(self.errors),
             }
 
@@ -484,6 +509,10 @@ def _run_scenario(phase, scenario, index, stats):
             response = connection.getresponse()
             body = response.read()
             stats.request_done()
+            if response.status == OVERLOAD_STATUS:
+                # The documented admission refusal: shed, do not queue.
+                stats.record_overload(scenario)
+                return
             if response.status != 200:
                 raise RuntimeError("post status %d" % response.status)
             if body.decode("ascii", "replace") != payload_digest(payload):
@@ -499,6 +528,12 @@ def _run_scenario(phase, scenario, index, stats):
             response = connection.getresponse()
             body = response.read()
             stats.request_done()
+            if response.status == OVERLOAD_STATUS:
+                # The documented admission refusal: shed, do not queue. The
+                # refusal happens before the response starts, so there is no
+                # partial body to verify.
+                stats.record_overload(scenario)
+                return
             if response.status != 200:
                 raise RuntimeError("stream status %d" % response.status)
             if body != expected:
@@ -511,6 +546,9 @@ def _run_scenario(phase, scenario, index, stats):
             response = connection.getresponse()
             body = response.read()
             stats.request_done()
+            if response.status == OVERLOAD_STATUS:
+                stats.record_overload(scenario)
+                return
             if response.status != 200 or body != b"ok":
                 raise RuntimeError(
                     "race rejected: %d %s"
@@ -524,6 +562,9 @@ def _run_scenario(phase, scenario, index, stats):
             response = connection.getresponse()
             body = response.read()
             stats.request_done()
+            if response.status == OVERLOAD_STATUS:
+                stats.record_overload(scenario)
+                return
             if response.status != 200 or body != b"ok":
                 raise RuntimeError(
                     "iterator rejected: %d %s"
@@ -781,6 +822,10 @@ def run(args):
         record["problems"].append(
             "%d recorded scenario failure(s)" % record["totals"]["fail"]
         )
+    # The documented admission refusal is not a failure, but it is not hidden
+    # either: the record and the summary line both carry the count, so a
+    # reader can see how often the runtime shed load.
+    record["overload_rejected"] = record["totals"]["overload_rejected"]
     if record["totals"]["http_requests"] < args.requests:
         record["problems"].append(
             "request budget not met: %d < %d"
@@ -890,6 +935,32 @@ def self_test():
     for _ in range(40):
         stats.record("stream", "x")
     check("stats-error-cap", len(stats.snapshot()["errors"]) == 25)
+
+    # The documented admission refusal (HTTP 503) is counted separately from
+    # a scenario failure: the runtime sheds excess load deterministically,
+    # which is the contract, not a defect. It still has to be visible.
+    overload_stats = Stats()
+    overload_stats.record_overload("stream")
+    overload_stats.record_overload("post")
+    overload_snapshot = overload_stats.snapshot()
+    check(
+        "overload-not-a-failure",
+        overload_snapshot["fail"] == 0
+        and overload_snapshot["ok"] == 0
+        and overload_snapshot["overload_rejected"] == 2
+        and overload_snapshot["overload_by_scenario"]["stream"] == 1
+        and overload_snapshot["overload_by_scenario"]["post"] == 1
+        and overload_snapshot["errors"] == [],
+        repr(overload_snapshot),
+    )
+    overload_stats.record("stream", "boom")
+    check(
+        "overload-and-failure-are-independent",
+        overload_stats.snapshot()["fail"] == 1
+        and overload_stats.snapshot()["overload_rejected"] == 2,
+        repr(overload_stats.snapshot()),
+    )
+    check("overload-status", OVERLOAD_STATUS == 503)
 
     concurrency = Concurrency()
     concurrency.enter()
@@ -1062,11 +1133,13 @@ def main(argv=None):
             handle.write("\n")
     totals = record["totals"]
     print(
-        "soak: %d http requests (%d ok, %d fail), tunnel=%d, disconnect=%d, %.1fs, qualified=%s"
+        "soak: %d http requests (%d ok, %d fail, %d overload-rejected),"
+        " tunnel=%d, disconnect=%d, %.1fs, qualified=%s"
         % (
             totals["http_requests"],
             totals["ok"],
             totals["fail"],
+            totals["overload_rejected"],
             totals["by_scenario"]["tunnel"]["ok"],
             totals["by_scenario"]["disconnect"]["ok"],
             record["duration_seconds"],

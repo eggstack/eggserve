@@ -239,14 +239,19 @@ jobs:
         run: |
           set -euo pipefail
           "$FT_PYTHON" -m venv .venv
+          # The venv path is needed inside this step as well as in the next
+          # one. `GITHUB_ENV` only reaches later steps, so keep a shell
+          # variable for the current step and publish the same value for the
+          # next one.
           if [ "$RUNNER_OS" = "Windows" ]; then
-            echo "VENV_PYTHON=./.venv/Scripts/python.exe" >> "$GITHUB_ENV"
+            venv_python="./.venv/Scripts/python.exe"
           else
-            echo "VENV_PYTHON=./.venv/bin/python" >> "$GITHUB_ENV"
+            venv_python="./.venv/bin/python"
           fi
-          "$VENV_PYTHON" -m pip install --disable-pip-version-check -q ft-wheel/*.whl
+          echo "VENV_PYTHON=$venv_python" >> "$GITHUB_ENV"
+          "$venv_python" -m pip install --disable-pip-version-check -q ft-wheel/*.whl
           # The installed wheel must keep the GIL disabled.
-          "$VENV_PYTHON" -X gil=0 -W error::RuntimeWarning -c \
+          "$venv_python" -X gil=0 -W error::RuntimeWarning -c \
             "import sys, eggserve._native; assert sys._is_gil_enabled() is False"
       - name: Run the contention soak
         shell: bash
