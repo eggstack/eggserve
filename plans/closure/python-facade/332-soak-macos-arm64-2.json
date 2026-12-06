@@ -1,0 +1,103 @@
+{
+  "commit": "b52790b3f00255e36a87f5cae5f99c7de91b8e9e",
+  "config": {
+    "duration_requested_seconds": 120.0,
+    "max_python_callbacks": 8,
+    "max_request_body_bytes": 1048576,
+    "pace_ms": 10.0,
+    "request_body_mode": "buffer",
+    "requests_minimum": 400,
+    "workers": 8
+  },
+  "duration_seconds": 121.26,
+  "ended_at": "2026-12-06T15:16:35Z",
+  "gil": {
+    "disabled_build": true,
+    "enabled_after": false,
+    "enabled_before": false
+  },
+  "host": "macos-arm64@macOS-ARM64",
+  "interpreter": {
+    "build": "3.14.10 free-threading build (v3.14.10:b703b2c5e70, Oct 25 2026, 14:28:54) [Clang 21.0.0 (clang-2100.1.1.101)]",
+    "debug_build": false,
+    "executable": "/Users/runner/work/eggserve/eggserve/.venv/bin/python",
+    "gil_disabled_build": true,
+    "gil_enabled_probe": false,
+    "gil_enabled_probe_available": true,
+    "implementation": "cpython",
+    "machine": "arm64",
+    "os": "macOS-26.7.2-arm64-arm-64bit-Mach-O",
+    "platform": "macosx-10.15-universal2",
+    "version": "3.14.10"
+  },
+  "overload_rejected": 0,
+  "phases": [
+    {
+      "client_peak_concurrency": 8,
+      "index": 0,
+      "seconds": 60.292,
+      "server_peak_concurrency": 8,
+      "stuck_threads": [],
+      "tunnel_queue_remaining": 0
+    },
+    {
+      "client_peak_concurrency": 8,
+      "index": 1,
+      "seconds": 60.323,
+      "server_peak_concurrency": 8,
+      "stuck_threads": [],
+      "tunnel_queue_remaining": 0
+    }
+  ],
+  "plan": "334",
+  "problems": [],
+  "qualified": true,
+  "resources": {
+    "peak_rss_bytes": 183173120,
+    "threads_at_end": 1
+  },
+  "started_at": "2026-12-06T15:14:34Z",
+  "tool": "soak-python-free-threaded",
+  "totals": {
+    "by_scenario": {
+      "disconnect": {
+        "fail": 0,
+        "ok": 475
+      },
+      "iter": {
+        "fail": 0,
+        "ok": 8340
+      },
+      "post": {
+        "fail": 0,
+        "ok": 8343
+      },
+      "race": {
+        "fail": 0,
+        "ok": 8340
+      },
+      "stream": {
+        "fail": 0,
+        "ok": 8342
+      },
+      "tunnel": {
+        "fail": 0,
+        "ok": 453
+      }
+    },
+    "errors": [],
+    "fail": 0,
+    "http_requests": 33365,
+    "ok": 34293,
+    "overload_by_scenario": {
+      "disconnect": 0,
+      "iter": 0,
+      "post": 0,
+      "race": 0,
+      "stream": 0,
+      "tunnel": 0
+    },
+    "overload_rejected": 0
+  },
+  "wheel": "eggserve-0.2.5-cp314-cp314t-macosx_11_0_arm64.whl"
+}

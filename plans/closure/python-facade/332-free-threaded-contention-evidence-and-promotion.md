@@ -196,6 +196,45 @@ Run on 2026-12-06.
 
 None. Every promotion criterion is met and evidenced.
 
+## 11. Amendment — the promotion commit's own aggregate and soak (2026-12-06)
+
+> **Amendment — Milestone 332 (2026-12-06).** Sections 3 and 4 record the
+> validation cycle taken at the last commit before the tier change
+> (`ced4650`). The tier change alters the wheel's metadata, so the release
+> aggregate and the three-target soak were re-run against the promotion
+> commit itself. The records below are the criterion-3 evidence: they tie to
+> the exact wheel bytes of the promotion commit's aggregate.
+
+The promotion commit is `b52790b3f00255e36a87f5cae5f99c7de91b8e9e`
+("Plan 332: promote the free-threaded CPython 3.14t family to Stable").
+
+**The release aggregate:** https://github.com/eggstack/eggserve/actions/runs/47664214509
+— `publish_target: none`, green, head SHA `b52790b`.
+
+| Wheel | SHA-256 |
+|---|---|
+| `eggserve-0.2.5-cp314-cp314t-manylinux_2_17_x86_64.manylinux2014_x86_64.whl` | `686f99af207fffaca19583b9b170f89205f3095bbd510113c4cb8399186b2823` |
+| `eggserve-0.2.5-cp314-cp314t-macosx_11_0_arm64.whl` | `b10775c6ef3bcb7fac78510ece82a667e866d2e832aaa3d7ef1c224d3bd309fd` |
+| `eggserve-0.2.5-cp314-cp314t-win_amd64.whl` | `4dd8704bebffd49983cb2f783df6460bba7b679611d1346ce472176ea7e5ad39` |
+
+**The soak run:** https://github.com/eggstack/eggserve/actions/runs/47665560640
+— dispatched against release run `47664214509` at commit `b52790b`. All three
+targets green.
+
+| Target | Host | Interpreter | HTTP requests | Failures | Overload refusals | GIL before / after | Qualified | Record |
+|---|---|---|---|---|---|---|---|---|
+| Linux x86_64 (glibc) | `linux-x86_64-glibc@Linux-X64` | CPython 3.14.10t | 95,189 | 0 | 0 | disabled / disabled | yes | `332-soak-linux-x86_64-glibc-2.json` |
+| macOS arm64 | `macos-arm64@macOS-ARM64` | CPython 3.14.10t | 33,365 | 0 | 0 | disabled / disabled | yes | `332-soak-macos-arm64-2.json` |
+| Windows x86_64 | `windows-x86_64@Windows-X64` | CPython 3.14.10t | 74,215 | 0 | 0 | disabled / disabled | yes | `332-soak-windows-x86_64-2.json` |
+
+Each record's `commit` is `b52790b3f00255e36a87f5cae5f99c7de91b8e9e`, each
+`problems` list is empty, and each record's wheel hash matches the table
+above. The first-record set from the validation cycle is kept alongside
+(`-1.json`) so both cycles stay auditable.
+
+The shipped artifact and the tested artifact are the same bytes. The tier
+decision stands.
+
 ## 11. Not done
 
 No publication, no version bump, no tag, and no merge. The free-threaded
