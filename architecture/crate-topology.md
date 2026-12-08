@@ -149,7 +149,9 @@ adapters. Plan 226 executes the `0.2.0` version transition and the Rust
 Plan 300 moved the line to `server`/`static`/`h3`/`core 0.4.0`,
 `primitives 0.2.2`, `bin 0.2.2`, wheel `0.2.4`, and Plan 305 published the
 corrective line `server`/`static`/`h3`/`core 0.5.0`, `primitives 0.2.3`,
-`bin 0.2.3`, wheel `0.2.5`.
+`bin 0.2.3`, wheel `0.2.5`. Plan 338 prepares the pending patch line
+`server`/`static`/`h3`/`core 0.5.2`, `primitives`/`bin 0.2.4`,
+`eggnet-tls 0.2.6`, wheel `0.2.6` without publishing it.
 Existing top-level paths retain compatibility glue for Python, H2/H3, TLS,
 and legacy configuration; request/service/tunnel/canonical types are facades
 over the direct authorities — the canonical request/response vocabulary has
@@ -164,9 +166,11 @@ Those eight pairs are classified parallel implementations with an enforced
 drift bound, not shared kernels. Static/path/filesystem types are facades over the
 `eggserve-static` authority (no second parser, resolver, planner, or MIME
 table; `src/fs`, `src/path`, and `src/mime.rs` are deleted and the
-topology gate rejects their return). The current line is the
-`eggserve-server`/`static`/`h3`/`core 0.5.0` / `primitives 0.2.3` /
-`bin 0.2.3` / wheel `0.2.5` line (Plan 305; Plan 300 published the
+topology gate rejects their return). The current tree is the pending
+`eggserve-server`/`static`/`h3`/`core 0.5.2` / `primitives 0.2.4` /
+`bin 0.2.4` / `eggnet-tls 0.2.6` / wheel `0.2.6` patch line; the most recent
+published line is `eggserve-server`/`static`/`h3`/`core 0.5.0` /
+`primitives 0.2.3` / `bin 0.2.3` / wheel `0.2.5` (Plan 305; Plan 300 published the
 superseded `0.4.0` line and Plan 226 executed the original `0.2.0`
 transition; never publish this line as `0.1.x`). H2 dispatches through the single contract as transport glue,
 and `server/connection/tunnel.rs` stays deleted. The `eggserve_core::layers` module exposes

@@ -214,6 +214,19 @@ the patched line:
   lockfile). The guard is a version check, not an advisory database: it does
   not replace `cargo audit`, and it fails closed instead of ignoring an
   advisory.
+- **Dev-closure advisories are still release blockers (Plan 338).** The
+  root, Python, and fuzz closures are advisory authority even when an advisory
+  reaches only a dev dependency. `serde_json 1.0.154` (dev-only, through
+  `eggserve-core`'s tests) carried RUSTSEC-2026-0659/-0649/-0650 and failed
+  both the supply-chain job and the daily advisory scan until the closure
+  resolved `1.0.157`. A yanked transitive (`pin-project-lite 0.2.17`) is a
+  warning rather than a failure, but a release line must not ship one.
+- **Published-leaf floors are part of the release contract (Plan 338).**
+  `eggnet-tls` was never published past `0.2.0` while the workspace carried
+  `0.2.5`, and `0.2.0` predates the bounded identity-PEM read. The dependents
+  therefore require `eggnet-tls = "0.2.6"`: as with `rustls`, the refusal to
+  accept an older release *is* the floor, and `cargo publish` fails closed
+  until `0.2.6` exists.
 - **Sibling repositories still declare bare rustls floors (Plan 222
   follow-up).** Eggress (`rustls = "0.23"`) and eggfetch-core
   (`rustls = "0.23"` optional) currently resolve 0.23.45 in their lockfiles

@@ -634,3 +634,20 @@ their own required actions. Neither blocks this milestone.
 - §4 "Current state" records that the corrective line is prepared and
   gated, and that the upload, tag, release, and wheel steps remain
   outstanding.
+
+## Correction — 2026-12-08 (Plan 338)
+
+Section 10's low finding records `eggnet-tls` local `0.2.5` vs published
+`0.2.0` as "Version-string drift; content identical", with the resolution
+deferred to a future manifest sweep. The characterization is wrong: the
+sources are not identical. The published `0.2.0` crate contains no
+`MAX_IDENTITY_PEM_BYTES`, so the bounded identity-PEM read that Milestone 324
+added is absent from it, and the local `0.2.5` source differs from the
+published crate by 215 diff lines.
+
+The finding therefore rises from informational version drift to a release
+blocker that Plan 338 owns: the dependents now require
+`eggnet-tls = "0.2.6"`, and a publication must upload `0.2.6` before any
+dependent crate. This correction changes no 0.5.0 publication evidence; it
+corrects the record's characterization of the `eggnet-tls` gap.
+

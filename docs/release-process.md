@@ -115,7 +115,9 @@ before claiming downstream registry consumers are unblocked. The current leaf
 line is the corrective `0.5.x` Rust line (`eggserve-primitives 0.2.3`;
 `eggserve-server`/`eggserve-static`/`eggserve-h3`/`eggserve-core 0.5.0`;
 `eggserve-bin 0.2.3`; wheel `eggserve 0.2.5`; Plan 305), published
-2026-10-22 from tag `v0.5.0`; never roll back to `0.1.x`.
+2026-10-22 from tag `v0.5.0`; never roll back to `0.1.x`. The tree has since
+advanced to the pending `0.5.2` patch line; see
+[Pending patch line](#pending-patch-line-052--024--026-plan-338).
 
 The `0.4.0` line (`eggserve-primitives 0.2.2`;
 `eggserve-server`/`eggserve-static`/`eggserve-h3`/`eggserve-core 0.4.0`;
@@ -126,6 +128,66 @@ the `0.5.0` line; `eggserve-core = "0.4"` does not resolve it, so the
 requirement must be widened to `"0.5"`. Exact checksums, the exact-SHA CI
 run, and the registry-only consumer proof for the corrective line are
 recorded in `plans/closure/direct-h1-runtime/305-corrective-040x-publication.md`.
+
+### Pending patch line (`0.5.2` / `0.2.4` / `0.2.6`, Plan 338)
+
+The maintainer selected the next patch line on 2026-12-08. The tree is
+prepared but **not published**:
+
+| Artifact | Pending | Most recently published |
+|---|---|---|
+| `eggserve-server`, `eggserve-static`, `eggserve-h3`, `eggserve-core` | `0.5.2` | `0.5.0` (`eggserve-static 0.5.1`) |
+| `eggserve-primitives`, `eggserve-bin` | `0.2.4` | `0.2.3` |
+| `eggnet-tls` | `0.2.6` | `0.2.0` |
+| wheel `eggserve` | `0.2.6` | `0.2.5` (ten `cp311-abi3` wheels) |
+
+Two facts earlier records got wrong, recorded honestly here:
+
+- `eggnet-tls` has **never** been published past `0.2.0`, although the
+  workspace has carried `0.2.5` since `v0.4.0`. The published `0.2.0`
+  predates the Milestone 324 bounded identity-PEM read, so the dependent
+  manifests now require `eggnet-tls = "0.2.6"` and a publication must upload
+  it **first** — otherwise `cargo publish` rejects the dependents rather than
+  letting a consumer silently resolve the pre-fix crate.
+- The Stable `cp314-cp314t` family is built and qualified but absent from
+  the PyPI `0.2.5` set; the `0.2.6` wheel publication carries it.
+
+#### crates.io publication order (manual maintainer action)
+
+Run from the release commit with a clean worktree, after routine CI and
+`bash scripts/verify-cargo-packages.sh --mode all` are green:
+
+```sh
+cargo publish -p eggnet-tls --locked
+cargo publish -p eggserve-primitives --locked
+cargo publish -p eggserve-server --locked
+cargo publish -p eggserve-static --locked
+cargo publish -p eggserve-h3 --locked
+cargo publish -p eggserve-core --locked
+cargo publish -p eggserve-bin --locked
+```
+
+Each step must be confirmed by registry visibility before the next one runs;
+`eggserve-h3` may be published after `eggserve-core` if the H3 lane is the
+last gate to clear, but nothing may precede `eggnet-tls`, `eggserve-primitives`,
+or `eggserve-server`. Publication is not complete until a registry-only
+consumer resolves the published set.
+
+#### PyPI publication (workflow dispatch)
+
+```sh
+gh workflow run release.yml -f publish_target=pypi --ref <release-commit-ref>
+```
+
+Approve the protected `pypi` environment only after `preflight`, `build`,
+`abi-proof`, `qualify-aarch64-glibc`, `qualify-aarch64-musl`, and
+`qualify-windows-arm64` are all green and `aggregate` reports the 13 required
+entries. Then verify the post-publication smoke jobs.
+
+#### Release tag
+
+Tag and release only after both registries report the new versions. The tag is
+`v<rust-line>` (`v0.5.2`) and is a record, not a publication trigger.
 
 ## Preflight version-sync check
 

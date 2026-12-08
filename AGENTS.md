@@ -91,10 +91,12 @@ push/tag/merge ever publishes.
   (`aws-lc-rs` is intentionally allowed: dev-only `rcgen` unification,
   production `cargo tree -e no-dev` is ring-only).
 - Stripped CLI: `cargo build --profile dist --locked -p eggserve-bin [--features tls]`.
-- Per-crate versions differ (e.g. `server/static/h3/core 0.5.0`, `primitives 0.2.3`,
-  `bin 0.2.3`, `eggnet-tls 0.2.5`, wheel `0.2.5`); check
-  `crates/*/Cargo.toml`, never assume workspace version. Never publish this API
-  line as `0.1.x`. Every performance/release claim names a profile
+- Per-crate versions differ: the tree is prepared at the pending patch line
+  (`server/static/h3/core 0.5.2`, `primitives/bin 0.2.4`, `eggnet-tls 0.2.6`,
+  wheel `0.2.6`) while the most recently published line is `0.5.0`/
+  `0.5.1` plus wheel `0.2.5`; check `crates/*/Cargo.toml`, never assume the
+  workspace version, and never describe a pending version as published. Never
+  publish this API line as `0.1.x`. Every performance/release claim names a profile
   (`docs/deployment.md`) + evidence.
 
 ## Tripwires (mistakes agents actually make)

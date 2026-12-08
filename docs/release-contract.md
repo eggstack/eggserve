@@ -2,19 +2,22 @@
 
 This document defines the exact product surface, behavioral guarantees, and compatibility commitments for eggserve's first public release. It is the normative reference for what eggserve ships, what is stable, what is experimental, and what is internal.
 
-Development metadata: per-crate versions (`eggserve-server`/
-`eggserve-h3`/`eggserve-core 0.5.0`, `eggserve-static 0.5.1`,
-`eggserve-primitives 0.2.3`, `eggserve-bin 0.2.3`, `eggnet-tls 0.2.5`,
-Python wheel `0.2.5`; see `crates/*/Cargo.toml`). This line carries the
-intentional pre-1.0 `0.1.x` → `0.2.0` transition and must not be published as
-a 0.1.x patch release.
+Development metadata: the current tree is prepared at the pending `0.5.2`
+patch line (`eggserve-server`/`eggserve-static`/`eggserve-h3`/`eggserve-core
+0.5.2`, `eggserve-primitives`/`eggserve-bin 0.2.4`, `eggnet-tls 0.2.6`,
+Python wheel `0.2.6`; see `crates/*/Cargo.toml`). Development metadata is not
+a publication claim: the most recently published Rust line is the corrective
+`0.5.0` line plus `eggserve-static 0.5.1`, and the published wheel is
+`eggserve 0.2.5`. This line carries the intentional pre-1.0 `0.1.x` →
+`0.2.0` transition and must not be published as a 0.1.x patch release.
 
 Stable Rust API changes follow the pre-1.0 rule in
 [api-stability.md](api-stability.md): patch releases preserve source
 compatibility; an intentional breaking change requires an explicit minor
 transition, release notes, and migration guidance. The current `main` tree
-is on the `0.5.x` release line (the `0.5.0` line published 2026-10-22, which
-carries the post-`0.4.0` fix batch); the outbound response-conversion
+is on the `0.5.x` release line and has advanced to the pending `0.5.2` patch
+line (the published `0.5.0` line, dated 2026-10-22, carries the post-`0.4.0`
+fix batch); the outbound response-conversion
 transition (Plan 171) shipped in the `0.2.0` line. It is not a patch-level
 compatibility promise for `0.1.x`.
 
@@ -28,6 +31,8 @@ with abi3 stable ABI (`>=3.11`, one `cp311-abi3` wheel per platform, proven
 by a build-once/test-many ABI proof) on Linux, macOS, and Windows. A second,
 additive family ships `cp314-cp314t` wheels for free-threaded CPython 3.14t
 on Linux x86_64 (glibc), macOS arm64, and Windows x86_64 as **Stable**
+(the family is built and qualified; it is published with the next wheel
+release, not by the current PyPI `0.2.5` set)
 (Plan 333); it is built and smoked with a free-threaded interpreter and keeps
 the extension's GIL-free declaration explicit. The wheels contain the
 matching platform-native extension and its extension-backed CLI entry point.
@@ -39,8 +44,8 @@ musl free-threaded builds are not supported.
 | Artifact | Description | Distribution |
 |----------|-------------|--------------|
 | `eggserve` binary | CLI static file server | `cargo install` |
-| `eggserve-core` crate | Rust compatibility/composition umbrella over the direct primitives, runtime, static-serving, TLS, and optional protocol adapters | crates.io (planned) |
-| Python wheel `eggserve` | Python package containing the native extension, CLI entry point, and Rust primitives | PyPI (planned) |
+| `eggserve-core` crate | Rust compatibility/composition umbrella over the direct primitives, runtime, static-serving, TLS, and optional protocol adapters | crates.io (published; the pending `0.5.2` line is not yet uploaded) |
+| Python wheel `eggserve` | Python package containing the native extension, CLI entry point, and Rust primitives | PyPI (published `0.2.5`, ten `cp311-abi3` wheels; the pending `0.2.6` line adds the Stable `cp314-cp314t` family) |
 
 ### Release manifest provenance
 

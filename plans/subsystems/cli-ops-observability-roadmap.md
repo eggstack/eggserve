@@ -1,6 +1,6 @@
 # CLI, Ops, and Observability Roadmap
 
-Status: active (312–319, 320, 323, 325, and 326 closed)
+Status: active (312–319, 320, 323, 325, and 326 closed; 338 conditionally closed)
 
 Long-term references:
 
@@ -392,6 +392,50 @@ the installed-wheel suite pass; the tool pins are current and
 `check-supply-chain.sh` passes end-to-end (or the tool package is recorded
 blocked).
 
+### Milestone 338 — Advisory remediation and patch-line release readiness
+
+Class: infrastructure (with invariant constraints)
+
+Objective: restore the remote supply-chain gate and leave the tree in a
+release-ready state on the maintainer-selected patch line, without publishing
+anything.
+
+The root-closure audit reports three vulnerabilities against
+`serde_json 1.0.154` (RUSTSEC-2026-0659, -0649, -0650; patched at 1.0.156 /
+1.0.157), which fails both `main`'s `supply-chain` job and the scheduled
+Advisory scan. The same audit reports `pin-project-lite 0.2.17` as yanked in
+all three closures. The readiness review also found that the repository
+claims a published `eggnet-tls 0.2.5` while crates.io carries only `0.2.0`
+(which predates the Plan 324 identity-PEM bound), and that the Stable
+free-threaded wheel family has never been uploaded to PyPI.
+
+Dependencies: Milestones 319, 320, and 325 (hard, closed) supply the
+patch-release sweep shape, the advisory-floor mechanism, and the
+three-lockfile refresh procedure. Operational: the RustSec advisory database
+and crates.io.
+
+Deliverable boundary: lockfile changes for `serde_json` and
+`pin-project-lite`; patch-line version synchronization; the `eggnet-tls`
+requirement floor in its four dependents; truthful release-state
+documentation plus a publication runbook. No source/API/behavior change, no
+workflow change, no publication, no tag.
+
+User or operator value: CI and the daily advisory scan are green again; a
+later publication cannot silently resolve a pre-fix `eggnet-tls`; operators
+can read a release record that matches the registries.
+
+Exit conditions: `check-supply-chain.sh` and `verify-cargo-packages.sh --mode
+all` pass; every version-bearing surface agrees; the remote `supply-chain`
+job is green; no document claims an unpublished artifact is published; the
+publication commands are written down but not executed.
+
+Outcome (2026-12-08): every local gate is green — the pinned-tool
+supply-chain run, `verify.sh fast` (31/31), `verify.sh full` (38/38, including
+the installed-wheel suite and the layered package dry-run), and the topology
+and release-metadata gates. The remote merged-commit CI and the next scheduled
+advisory scan are the named condition that closes the record
+(`plans/closure/cli-ops-observability/338-advisory-remediation-and-patch-line-release-readiness.md`).
+
 ## 8. Cross-cutting requirements
 
 ### Storage and migration
@@ -471,3 +515,4 @@ changing any resolved version.
 | 323 | closed | `plans/implementation/cli-ops-observability/323-post-audit-operator-and-repository-hygiene-sweep.md` | `plans/closure/cli-ops-observability/323-post-audit-operator-and-repository-hygiene-sweep.md` | Low/Informational audit sweep: `--public` docs vs actual CLI, inert `audit.toml`, unused core `tokio/signal`, missing credential ignore patterns, mutable release image tags, stale action-pinning inventory, corrupted threat-model opening, macOS static-test canonicalization, and release-manifest provenance wording. No `--public` behavior change; image digests may be recorded blocked if registry access is unavailable. |
 | 325 | closed | `plans/implementation/cli-ops-observability/325-compatible-dependency-refresh-and-tool-pins.md` | `plans/closure/cli-ops-observability/325-compatible-dependency-refresh-and-tool-pins.md` | Closed: all three latest-compatible lockfiles are refreshed, shared package identities align, and post-update dry runs offer zero further updates. Both audit tools are current and the end-to-end supply-chain script passes. Floors, MSRV 1.89, and first-party feature activations remain intact; upstream transitive tree differences and the macOS wrapper skip limitation are recorded in the closure. No source/API/behavior change, publication, or version bump. |
 | 326 | closed | `plans/implementation/cli-ops-observability/326-public-bind-acknowledgment-hardening.md` | `plans/closure/cli-ops-observability/326-public-bind-acknowledgment-hardening.md` | CLI/Python gate requires `--public`/`public=True` for any non-loopback bind; docs corrected; `HTTPServer` constructor address remains intent. Originally allocated 320 on the feature branch before the post-audit batch claimed that number. |
+| 338 | conditionally closed | `plans/implementation/cli-ops-observability/338-advisory-remediation-and-patch-line-release-readiness.md` | `plans/closure/cli-ops-observability/338-advisory-remediation-and-patch-line-release-readiness.md` | `serde_json 1.0.154` advisories (RUSTSEC-2026-0659/-0649/-0650) fail the supply-chain job and the daily Advisory scan; `pin-project-lite 0.2.17` is yanked. The readiness review also found `eggnet-tls 0.2.5` unpublished (crates.io has `0.2.0`) and no `cp314t` wheel on PyPI. Release-ready only; no publish. |
