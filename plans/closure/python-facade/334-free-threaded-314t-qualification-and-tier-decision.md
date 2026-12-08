@@ -6,6 +6,12 @@
 > wheel filename, or host and cover one macOS arm64 host. The family is
 > **Beta**; Milestone 332 owns the evidence and the decision.
 
+> **Correction — Milestone 336 (2026-12-06).** §7 lines 175–187 retain the
+> branch text “**Promote to Stable**” and
+> “`EXPECTED_FREE_THREADING_TIER = 3`”. The Stable diff was reversed during
+> the merge; the shipped tier is **Beta**, and Milestone 332 owns the only
+> Beta→Stable promotion.
+
 Status: closed
 
 Source implementation plan:

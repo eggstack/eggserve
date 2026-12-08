@@ -1,13 +1,13 @@
 use pyo3::prelude::*;
 use pyo3::types::{PyList, PyTuple};
 
-use eggserve_primitives::policy::{
-    DirectoryListingPolicy, DotfilePolicy, StaticPolicy as RustStaticPolicy, SymlinkPolicy,
-};
 use eggserve_primitives::body::{BodyKind as RustBodyKind, BodySource as RustBodySource};
 use eggserve_primitives::header_block::HeaderBlock as RustHeaderBlock;
 use eggserve_primitives::http::{self, ReadOnlyMethod};
 use eggserve_primitives::method::Method as RustMethod;
+use eggserve_primitives::policy::{
+    DirectoryListingPolicy, DotfilePolicy, StaticPolicy as RustStaticPolicy, SymlinkPolicy,
+};
 // Plan 221: response planning lives once in `eggserve-static` (Plan 219).
 use eggserve_primitives::response::BodyPlan;
 use eggserve_primitives::version::HttpVersion as RustHttpVersion;
@@ -18,8 +18,8 @@ use eggserve_static::{
     ResolvedResource as RustResolvedResource, ResourceDeniedReason, SecureRoot as RustSecureRoot,
 };
 
-mod server;
 mod registration;
+mod server;
 
 // ---------------------------------------------------------------------------
 // Exceptions
@@ -240,102 +240,301 @@ fn headers_from_list(headers: Option<&Bound<'_, PyList>>) -> Result<Vec<(String,
 // BodySource (Rust wrapper for Python body source)
 // ---------------------------------------------------------------------------
 
+const BODY_SOURCE_BUSY_MESSAGE: &str = "body source is currently in use";
+const BODY_SOURCE_BUSY_CODE: &str = "body_in_use";
+
+#[derive(Debug, PartialEq, Eq)]
+enum BodySlotError {
+    Busy,
+    Consumed,
+    Poisoned,
+}
+
+impl BodySlotError {
+    fn python_error_parts(self) -> (&'static str, &'static str) {
+        match self {
+            Self::Busy => (BODY_SOURCE_BUSY_MESSAGE, BODY_SOURCE_BUSY_CODE),
+            Self::Consumed => ("body source already consumed", "already_consumed"),
+            Self::Poisoned => ("failed to acquire body lock", "lock_error"),
+        }
+    }
+}
+
+fn body_slot_error_to_pyerr(error: BodySlotError) -> PyErr {
+    let (message, code) = error.python_error_parts();
+    if code == "lock_error" {
+        EggserveError::new_err((message, code))
+    } else {
+        BodySourceError::new_err((message, code))
+    }
+}
+
+enum BodySlotState {
+    Ready(RustBodySource),
+    Busy,
+    Consumed,
+}
+
+#[derive(Clone, Copy)]
+enum BodySlotView {
+    Ready {
+        kind: RustBodyKind,
+        length: u64,
+        range: Option<(u64, u64)>,
+    },
+    Busy,
+    Consumed,
+}
+
+struct BodySlot {
+    state: std::sync::Mutex<BodySlotState>,
+}
+
+impl BodySlot {
+    fn new(body: RustBodySource) -> Self {
+        Self {
+            state: std::sync::Mutex::new(BodySlotState::Ready(body)),
+        }
+    }
+
+    fn acquire(self: &std::sync::Arc<Self>) -> Result<BodySlotLease, BodySlotError> {
+        let body = {
+            let mut state = self.state.lock().map_err(|_| BodySlotError::Poisoned)?;
+            match std::mem::replace(&mut *state, BodySlotState::Consumed) {
+                BodySlotState::Ready(body) => {
+                    *state = BodySlotState::Busy;
+                    body
+                }
+                BodySlotState::Busy => {
+                    *state = BodySlotState::Busy;
+                    return Err(BodySlotError::Busy);
+                }
+                BodySlotState::Consumed => {
+                    *state = BodySlotState::Consumed;
+                    return Err(BodySlotError::Consumed);
+                }
+            }
+        };
+        Ok(BodySlotLease {
+            slot: std::sync::Arc::clone(self),
+            body: Some(body),
+        })
+    }
+
+    fn view(&self) -> Result<BodySlotView, BodySlotError> {
+        let state = self.state.lock().map_err(|_| BodySlotError::Poisoned)?;
+        Ok(match &*state {
+            BodySlotState::Ready(body) => BodySlotView::Ready {
+                kind: body.kind(),
+                length: body.len(),
+                range: body.range().map(|r| (r.start(), r.end_inclusive())),
+            },
+            BodySlotState::Busy => BodySlotView::Busy,
+            BodySlotState::Consumed => BodySlotView::Consumed,
+        })
+    }
+}
+
+struct BodySlotLease {
+    slot: std::sync::Arc<BodySlot>,
+    body: Option<RustBodySource>,
+}
+
+impl BodySlotLease {
+    fn body_mut(&mut self) -> &mut RustBodySource {
+        self.body
+            .as_mut()
+            .expect("body slot lease always owns its body")
+    }
+}
+
+impl Drop for BodySlotLease {
+    fn drop(&mut self) {
+        let Some(body) = self.body.take() else {
+            return;
+        };
+        let mut state = match self.slot.state.lock() {
+            Ok(state) => state,
+            Err(poisoned) => {
+                let state = poisoned.into_inner();
+                self.slot.state.clear_poison();
+                state
+            }
+        };
+        *state = BodySlotState::Ready(body);
+    }
+}
+
 #[pyclass(name = "BodySource", frozen)]
 struct PyBodySource {
-    inner: std::sync::Mutex<RustBodySource>,
+    inner: std::sync::Arc<BodySlot>,
 }
 
 #[pymethods]
 impl PyBodySource {
+    /// Returns `busy` while a detached read owns the body; length/range then return `None`.
     #[getter]
     fn kind(&self) -> PyResult<String> {
-        let guard = self
-            .inner
-            .lock()
-            .map_err(|_| EggserveError::new_err(("failed to acquire body lock", "lock_error")))?;
-        Ok(match guard.kind() {
-            RustBodyKind::Empty => "empty",
-            RustBodyKind::Bytes => "bytes",
-            RustBodyKind::FileFull => "file_full",
-            RustBodyKind::FileRange => "file_range",
+        let view = self.inner.view().map_err(body_slot_error_to_pyerr)?;
+        Ok(match view {
+            BodySlotView::Ready { kind, .. } => match kind {
+                RustBodyKind::Empty => "empty",
+                RustBodyKind::Bytes => "bytes",
+                RustBodyKind::FileFull => "file_full",
+                RustBodyKind::FileRange => "file_range",
+            },
+            // Metadata access during a read is nonblocking and consistently
+            // reports the slot state instead of waiting or inspecting a moved body.
+            BodySlotView::Busy => "busy",
+            BodySlotView::Consumed => "consumed",
         }
         .to_string())
     }
 
     #[getter]
     fn length(&self) -> PyResult<Option<u64>> {
-        let guard = self
-            .inner
-            .lock()
-            .map_err(|_| EggserveError::new_err(("failed to acquire body lock", "lock_error")))?;
-        Ok(Some(guard.len()))
+        let view = self.inner.view().map_err(body_slot_error_to_pyerr)?;
+        Ok(match view {
+            BodySlotView::Ready { length, .. } => Some(length),
+            BodySlotView::Busy | BodySlotView::Consumed => None,
+        })
     }
 
     #[getter]
     fn range(&self) -> PyResult<Option<(u64, u64)>> {
-        let guard = self
-            .inner
-            .lock()
-            .map_err(|_| EggserveError::new_err(("failed to acquire body lock", "lock_error")))?;
-        Ok(guard.range().map(|r| (r.start(), r.end_inclusive())))
+        let view = self.inner.view().map_err(body_slot_error_to_pyerr)?;
+        Ok(match view {
+            BodySlotView::Ready { range, .. } => range,
+            BodySlotView::Busy | BodySlotView::Consumed => None,
+        })
     }
 
     fn read_all(&self, py: Python<'_>) -> PyResult<Vec<u8>> {
-        // Take-restore: `py.detach` requires an `Ungil` closure and a std
-        // `MutexGuard` cannot cross it, so move the source out, release the
-        // GIL for I/O, then restore (reads seek explicitly, so restore is
-        // idempotent; a `detach` panic fail-closes to `Empty`).
-        let mut body = {
-            let mut guard = self
-                .inner
-                .lock()
-                .map_err(|_| EggserveError::new_err(("failed to acquire body lock", "lock_error")))?;
-            std::mem::replace(&mut *guard, RustBodySource::Empty)
-        };
-        let result = py.detach(|| body.read_all());
-        if let Ok(mut guard) = self.inner.lock() {
-            *guard = body;
-        }
+        let mut lease = self.inner.acquire().map_err(body_slot_error_to_pyerr)?;
+        let (result, lease) = py.detach(move || {
+            let result = lease.body_mut().read_all();
+            (result, lease)
+        });
+        drop(lease);
         result.map_err(|e| BodySourceError::new_err((e.to_string(), "body_source_error")))
     }
 
-    fn read_range(
-        &self,
-        py: Python<'_>,
-        start: u64,
-        end_inclusive: u64,
-    ) -> PyResult<Vec<u8>> {
-        let mut body = {
-            let mut guard = self
-                .inner
-                .lock()
-                .map_err(|_| EggserveError::new_err(("failed to acquire body lock", "lock_error")))?;
-            std::mem::replace(&mut *guard, RustBodySource::Empty)
-        };
-        let result = py.detach(|| body.read_range(start, end_inclusive));
-        if let Ok(mut guard) = self.inner.lock() {
-            *guard = body;
-        }
+    fn read_range(&self, py: Python<'_>, start: u64, end_inclusive: u64) -> PyResult<Vec<u8>> {
+        let mut lease = self.inner.acquire().map_err(body_slot_error_to_pyerr)?;
+        let (result, lease) = py.detach(move || {
+            let result = lease.body_mut().read_range(start, end_inclusive);
+            (result, lease)
+        });
+        drop(lease);
         result.map_err(|e| BodySourceError::new_err((e.to_string(), "body_source_error")))
     }
 
     fn __repr__(&self) -> String {
-        let Ok(guard) = self.inner.lock() else {
+        let Ok(view) = self.inner.view() else {
             return "BodySource(locked)".to_string();
         };
-        match guard.range() {
-            Some(r) => format!(
-                "BodySource(kind={:?}, range=({}..={}))",
-                guard.kind(),
-                r.start(),
-                r.end_inclusive()
-            ),
-            None => format!(
-                "BodySource(kind={:?}, length={:?})",
-                guard.kind(),
-                guard.len()
-            ),
+        match view {
+            BodySlotView::Ready {
+                kind,
+                length: _,
+                range: Some((start, end_inclusive)),
+            } => format!("BodySource(kind={kind:?}, range=({start}..={end_inclusive}))"),
+            BodySlotView::Ready {
+                kind,
+                length,
+                range: None,
+            } => format!("BodySource(kind={kind:?}, length={length:?})"),
+            BodySlotView::Busy => "BodySource(busy)".to_string(),
+            BodySlotView::Consumed => "BodySource(consumed)".to_string(),
         }
+    }
+}
+
+#[cfg(test)]
+mod body_slot_tests {
+    use super::*;
+    use std::panic::AssertUnwindSafe;
+    use std::sync::{mpsc, Arc};
+    use std::thread;
+
+    fn byte_slot() -> Arc<BodySlot> {
+        Arc::new(BodySlot::new(RustBodySource::Bytes(
+            b"repeatable body".to_vec(),
+        )))
+    }
+
+    #[test]
+    fn body_slot_concurrent_reader_fails_fast_without_empty_read() {
+        let slot = byte_slot();
+        let worker_slot = Arc::clone(&slot);
+        let (acquired_tx, acquired_rx) = mpsc::channel();
+        let (release_tx, release_rx) = mpsc::channel();
+        let winner = thread::spawn(move || {
+            let mut lease = worker_slot
+                .acquire()
+                .expect("initial owner acquires ready slot");
+            acquired_tx.send(()).expect("main test is waiting");
+            release_rx.recv().expect("main test releases owner");
+            lease
+                .body_mut()
+                .read_all()
+                .expect("byte body read succeeds")
+        });
+
+        acquired_rx.recv().expect("worker owns body slot");
+        assert!(matches!(slot.acquire(), Err(BodySlotError::Busy)));
+        release_tx.send(()).expect("worker is waiting");
+        assert_eq!(winner.join().expect("owner completes"), b"repeatable body");
+    }
+
+    #[test]
+    fn body_source_busy_error_is_typed_and_has_stable_code() {
+        Python::initialize();
+        Python::attach(|py| {
+            let source = PyBodySource { inner: byte_slot() };
+            let lease = source.inner.acquire().expect("test holds the body slot");
+            let error = source
+                .read_all(py)
+                .expect_err("concurrent body read must fail fast");
+            assert!(error.is_instance_of::<BodySourceError>(py));
+            let args: (String, String) = error
+                .value(py)
+                .getattr("args")
+                .expect("exception args exist")
+                .extract()
+                .expect("exception carries message and code");
+            assert_eq!(args.0, BODY_SOURCE_BUSY_MESSAGE);
+            assert_eq!(args.1, "body_in_use");
+            assert_eq!(source.kind().expect("busy kind is reported"), "busy");
+            assert_eq!(source.length().expect("busy length is nonblocking"), None);
+            assert_eq!(source.range().expect("busy range is nonblocking"), None);
+            assert_eq!(source.__repr__(), "BodySource(busy)");
+            drop(lease);
+        });
+    }
+
+    #[test]
+    fn body_slot_sequential_reads_return_same_bytes() {
+        let slot = byte_slot();
+        let mut first = slot.acquire().expect("first read acquires slot");
+        assert_eq!(first.body_mut().read_all().unwrap(), b"repeatable body");
+        drop(first);
+        let mut second = slot.acquire().expect("second read reacquires slot");
+        assert_eq!(second.body_mut().read_all().unwrap(), b"repeatable body");
+    }
+
+    #[test]
+    fn body_slot_restores_ready_after_panic() {
+        let slot = byte_slot();
+        let panic = std::panic::catch_unwind(AssertUnwindSafe(|| {
+            let _lease = slot
+                .acquire()
+                .expect("lease acquired before simulated panic");
+            panic!("simulated detached operation panic");
+        }));
+        assert!(panic.is_err());
+        let mut lease = slot.acquire().expect("drop guard restores ready state");
+        assert_eq!(lease.body_mut().read_all().unwrap(), b"repeatable body");
     }
 }
 
@@ -426,8 +625,7 @@ impl PyStaticPolicy {
                 // Python stdlib facade keeps standards-compliant defaults:
                 // emit both validators. Advanced privacy is Rust-only so the
                 // facade does not silently diverge from `http.server` semantics.
-                static_metadata:
-                    eggserve_primitives::policy::StaticMetadataPolicy::standard(),
+                static_metadata: eggserve_primitives::policy::StaticMetadataPolicy::standard(),
             },
         }
     }
@@ -790,12 +988,13 @@ impl PyResolvedFile {
 
     #[getter]
     fn modified(&self) -> Option<f64> {
-        self.metadata.modified().ok().map(|t| match t
-            .duration_since(std::time::UNIX_EPOCH)
-        {
-            Ok(elapsed) => elapsed.as_secs_f64(),
-            Err(err) => -err.duration().as_secs_f64(),
-        })
+        self.metadata
+            .modified()
+            .ok()
+            .map(|t| match t.duration_since(std::time::UNIX_EPOCH) {
+                Ok(elapsed) => elapsed.as_secs_f64(),
+                Err(err) => -err.duration().as_secs_f64(),
+            })
     }
 
     #[getter]
@@ -922,7 +1121,7 @@ impl PyResolvedFile {
             .into_body(&plan.inner)
             .map_err(|e| BodySourceError::new_err((e.to_string(), "body_source_error")))?;
         Ok(PyBodySource {
-            inner: std::sync::Mutex::new(body_source),
+            inner: std::sync::Arc::new(BodySlot::new(body_source)),
         })
     }
 }
@@ -960,8 +1159,12 @@ impl PyResolvedDirectory {
                     for entry in &entries {
                         let name_obj: Py<PyAny> =
                             entry.name.as_str().into_pyobject(py)?.into_any().unbind();
-                        let flag_obj: Py<PyAny> =
-                            entry.is_dir.into_pyobject(py)?.to_owned().into_any().unbind();
+                        let flag_obj: Py<PyAny> = entry
+                            .is_dir
+                            .into_pyobject(py)?
+                            .to_owned()
+                            .into_any()
+                            .unbind();
                         let tup = PyTuple::new(py, [name_obj, flag_obj])?;
                         py_list.append(tup)?;
                     }
@@ -982,7 +1185,10 @@ impl PyResolvedDirectory {
             match result {
                 RustResolvedResource::Directory(dir) => {
                     let child_result = dir.resolve_child(child, self.root.as_ref());
-                    Ok(PyResolvedResource::from_rust(child_result, self.root.as_ref()))
+                    Ok(PyResolvedResource::from_rust(
+                        child_result,
+                        self.root.as_ref(),
+                    ))
                 }
                 _ => Err(SecureRootError::new_err((
                     "path does not resolve to a directory",
@@ -1082,8 +1288,8 @@ fn validate_interim_fn(status: u16, fields: Option<Vec<(String, String)>>) -> Py
     use eggserve_primitives::header_block::HeaderBlock;
     use eggserve_primitives::interim::InterimSender;
     use eggserve_primitives::version::HttpVersion;
-    let code =
-        StatusCode::new(status).map_err(|e| pyo3::exceptions::PyValueError::new_err(e.to_string()))?;
+    let code = StatusCode::new(status)
+        .map_err(|e| pyo3::exceptions::PyValueError::new_err(e.to_string()))?;
     let mut block = HeaderBlock::new();
     for (name, value) in fields.unwrap_or_default() {
         block
@@ -1091,9 +1297,9 @@ fn validate_interim_fn(status: u16, fields: Option<Vec<(String, String)>>) -> Py
             .map_err(|e| HeaderError::new_err((e.to_string(), "invalid_header")))?;
     }
     let sender = InterimSender::new(HttpVersion::Http11);
-    sender.send(code, block).map_err(|e| {
-        pyo3::exceptions::PyValueError::new_err((e.to_string(), "invalid_interim"))
-    })?;
+    sender
+        .send(code, block)
+        .map_err(|e| pyo3::exceptions::PyValueError::new_err((e.to_string(), "invalid_interim")))?;
     Ok(())
 }
 
@@ -1160,8 +1366,6 @@ impl PyResponsePlan {
         )
     }
 }
-
-
 
 // ---------------------------------------------------------------------------
 // Method (canonical HTTP method)

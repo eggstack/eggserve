@@ -568,11 +568,13 @@ class TestCallbackSemaphore(unittest.TestCase):
     def test_invalid_return_type_releases_permit(self):
         """Returning an invalid type still releases the callback permit."""
         max_cb = 1
-        call_count = [0]
+        call_count = _AtomicCounter()
 
         def handler(req):
-            call_count[0] += 1
-            if call_count[0] == 1:
+            # Test-owned state is synchronized by the test's own lock, not by
+            # the GIL, so the assertion holds on the free-threaded family.
+            call_count.increment()
+            if call_count.value == 1:
                 return 42
             return Response.text(200, "ok")
 
@@ -638,7 +640,14 @@ class TestCallbackSemaphore(unittest.TestCase):
             t.join(timeout=5)
 
     def test_no_rust_mutex_held_during_python(self):
-        """No Rust mutex is held while Python callback code executes."""
+        """No Rust mutex is held while Python callback code executes.
+
+        This is a runtime contract, not an interpreter contract: no Rust lock
+        is held across the Python callback, and the test's own counter is
+        synchronized by the test's own lock. The GIL is not the
+        synchronization for this state, so the assertion also holds on the
+        free-threaded family.
+        """
         call_active = _AtomicCounter()
 
         def handler(req):

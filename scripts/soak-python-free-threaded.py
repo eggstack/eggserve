@@ -24,7 +24,9 @@ Usage:
 
     python3.14t scripts/soak-python-free-threaded.py --self-test
     python3.14t scripts/soak-python-free-threaded.py \
-        --requests 400 --workers 8 --duration 120 --json /tmp/soak-1.json
+        --requests 400 --workers 8 --duration 120 \
+        --wheel dist/eggserve-cp314-cp314t.whl --require-provenance \
+        --json /tmp/soak-1.json
 """
 
 import argparse
@@ -33,15 +35,30 @@ import http.client
 import json
 import platform
 import queue
-import resource
 import socket
+import subprocess
 import sys
 import sysconfig
 import threading
 import time
+from pathlib import Path
+
+try:
+    # `resource` is Unix-only. The Windows target needs the same record, so
+    # the import is optional and the peak-RSS probe degrades to 0 there
+    # instead of failing the whole soak at import time.
+    import resource
+except ImportError:  # pragma: no cover - Windows target
+    resource = None
 
 HTTP_SCENARIOS = ("post", "stream", "race", "iter")
 SCENARIOS = HTTP_SCENARIOS + ("tunnel", "disconnect")
+# The runtime's documented admission refusal. The stream-producer budget and
+# the outer in-flight admission both shed excess load with this status
+# instead of queueing it, so a 503 is an expected outcome under saturation,
+# not a corruption or a hang. It is counted separately and never silently
+# ignored; every other unexpected status still fails the run.
+OVERLOAD_STATUS = 503
 CHUNK_COUNT = 6
 SLOW_CHUNK_COUNT = 64
 SLOW_CHUNK_DELAY = 0.01
@@ -71,7 +88,9 @@ class Stats:
         self.http_requests = 0
         self.ok = 0
         self.fail = 0
+        self.overload = 0
         self.by_scenario = {name: {"ok": 0, "fail": 0} for name in SCENARIOS}
+        self.overload_by_scenario = {name: 0 for name in SCENARIOS}
         self.errors = []
 
     def request_done(self):
@@ -92,16 +111,33 @@ class Stats:
                         {"scenario": scenario, "error": str(error)[:300]}
                     )
 
+    def record_overload(self, scenario):
+        """Record a documented admission refusal (HTTP 503).
+
+        The runtime sheds excess load deterministically: the stream-producer
+        budget and the outer in-flight admission both refuse a request with a
+        503 instead of queueing it, corrupting it, or hanging. That refusal is
+        the documented contract, not a defect, so it is counted and surfaced
+        separately from a scenario failure. Every other unexpected status,
+        every content mismatch, and every unexpected exception still fails
+        the run.
+        """
+        with self._lock:
+            self.overload += 1
+            self.overload_by_scenario[scenario] += 1
+
     def snapshot(self):
         with self._lock:
             return {
                 "http_requests": self.http_requests,
                 "ok": self.ok,
                 "fail": self.fail,
+                "overload_rejected": self.overload,
                 "by_scenario": {
                     name: dict(bucket)
                     for name, bucket in self.by_scenario.items()
                 },
+                "overload_by_scenario": dict(self.overload_by_scenario),
                 "errors": list(self.errors),
             }
 
@@ -194,23 +230,113 @@ def _gil_enabled():
 
 
 def _peak_rss_bytes():
+    """Return the peak resident set size in bytes, or 0 when unavailable.
+
+    `resource.getrusage` exists on Unix only. The soak runs on Windows as
+    well, so the probe reports 0 there instead of raising: the value is an
+    observation, never a gate.
+    """
+    if resource is None:
+        return 0
     usage = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss
     if sys.platform == "darwin":
         return int(usage)
     return int(usage) * 1024
 
 
-def _interpreter():
+def _interpreter_build():
+    return sys.version.replace("\n", " ")
+
+
+def _git_commit():
+    """Return the checkout HEAD SHA, or None outside a checkout."""
+    repo_root = Path(__file__).resolve().parent.parent
+    try:
+        result = subprocess.run(
+            ["git", "rev-parse", "HEAD"],
+            cwd=repo_root,
+            check=True,
+            capture_output=True,
+            text=True,
+        )
+    except (OSError, subprocess.SubprocessError):
+        return None
+    return result.stdout.strip() or None
+
+
+def _timestamp():
+    return time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
+
+
+def _interpreter(build=None):
+    gil_probe = getattr(sys, "_is_gil_enabled", None)
     return {
         "implementation": sys.implementation.name,
         "version": platform.python_version(),
-        "build": sys.version.replace("\n", " "),
+        "build": build if build is not None else _interpreter_build(),
+        "executable": sys.executable,
         "platform": sysconfig.get_platform(),
         "machine": platform.machine(),
         "os": platform.platform(),
         "gil_disabled_build": bool(sysconfig.get_config_var("Py_GIL_DISABLED")),
+        "gil_enabled_probe_available": callable(gil_probe),
+        "gil_enabled_probe": _gil_enabled(),
         "debug_build": bool(sysconfig.get_config_var("Py_DEBUG")),
     }
+
+
+PROVENANCE_FIELDS = (
+    "commit", "wheel", "host", "interpreter", "started_at", "ended_at"
+)
+
+
+def validate_provenance(record):
+    """Validate the required top-level and interpreter provenance fields."""
+    if not isinstance(record, dict):
+        return ["record must be an object"]
+
+    problems = []
+    for field in PROVENANCE_FIELDS:
+        if field not in record:
+            problems.append("missing provenance field: " + field)
+        elif field != "interpreter" and (
+            not isinstance(record[field], str) or not record[field].strip()
+        ):
+            problems.append("empty or invalid provenance field: " + field)
+
+    interpreter = record.get("interpreter")
+    if not isinstance(interpreter, dict):
+        problems.append("interpreter provenance must be an object")
+    else:
+        for field in ("build", "executable"):
+            if field not in interpreter:
+                problems.append("missing interpreter provenance field: " + field)
+            elif (
+                not isinstance(interpreter[field], str)
+                or not interpreter[field].strip()
+            ):
+                problems.append("empty or invalid interpreter provenance field: " + field)
+        for field in ("gil_disabled_build", "gil_enabled_probe_available"):
+            if field not in interpreter:
+                problems.append("missing interpreter provenance field: " + field)
+            elif type(interpreter[field]) is not bool:
+                problems.append("invalid interpreter provenance field: " + field)
+        if "gil_enabled_probe" not in interpreter:
+            problems.append("missing interpreter provenance field: gil_enabled_probe")
+        elif (
+            interpreter["gil_enabled_probe"] is not None
+            and type(interpreter["gil_enabled_probe"]) is not bool
+        ):
+            problems.append("invalid interpreter provenance field: gil_enabled_probe")
+    return problems
+
+
+def finalize_record(record, require_provenance):
+    """Apply the optional fail-closed provenance check and qualification rule."""
+    if require_provenance:
+        record["problems"].extend(validate_provenance(record))
+    record["qualified"] = not record["problems"]
+    return record
 
 
 class Phase:
@@ -398,6 +524,10 @@ def _run_scenario(phase, scenario, index, stats):
             response = connection.getresponse()
             body = response.read()
             stats.request_done()
+            if response.status == OVERLOAD_STATUS:
+                # The documented admission refusal: shed, do not queue.
+                stats.record_overload(scenario)
+                return
             if response.status != 200:
                 raise RuntimeError("post status %d" % response.status)
             if body.decode("ascii", "replace") != payload_digest(payload):
@@ -413,6 +543,12 @@ def _run_scenario(phase, scenario, index, stats):
             response = connection.getresponse()
             body = response.read()
             stats.request_done()
+            if response.status == OVERLOAD_STATUS:
+                # The documented admission refusal: shed, do not queue. The
+                # refusal happens before the response starts, so there is no
+                # partial body to verify.
+                stats.record_overload(scenario)
+                return
             if response.status != 200:
                 raise RuntimeError("stream status %d" % response.status)
             if body != expected:
@@ -425,6 +561,9 @@ def _run_scenario(phase, scenario, index, stats):
             response = connection.getresponse()
             body = response.read()
             stats.request_done()
+            if response.status == OVERLOAD_STATUS:
+                stats.record_overload(scenario)
+                return
             if response.status != 200 or body != b"ok":
                 raise RuntimeError(
                     "race rejected: %d %s"
@@ -438,6 +577,9 @@ def _run_scenario(phase, scenario, index, stats):
             response = connection.getresponse()
             body = response.read()
             stats.request_done()
+            if response.status == OVERLOAD_STATUS:
+                stats.record_overload(scenario)
+                return
             if response.status != 200 or body != b"ok":
                 raise RuntimeError(
                     "iterator rejected: %d %s"
@@ -615,8 +757,12 @@ def _empty_record(args):
     return {
         "plan": "334",
         "tool": "soak-python-free-threaded",
+        "commit": args.commit,
+        "wheel": args.wheel,
+        "host": args.host,
         "started_at": None,
-        "interpreter": _interpreter(),
+        "ended_at": None,
+        "interpreter": _interpreter(args.interpreter),
         "gil": {
             "disabled_build": bool(sysconfig.get_config_var("Py_GIL_DISABLED")),
             "enabled_before": None,
@@ -642,7 +788,7 @@ def _empty_record(args):
 
 def run(args):
     record = _empty_record(args)
-    record["started_at"] = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
+    record["started_at"] = _timestamp()
     record["gil"]["enabled_before"] = _gil_enabled()
     stats = Stats()
     started = time.monotonic()
@@ -691,15 +837,21 @@ def run(args):
         record["problems"].append(
             "%d recorded scenario failure(s)" % record["totals"]["fail"]
         )
+    # The documented admission refusal is not a failure, but it is not hidden
+    # either: the record and the summary line both carry the count, so a
+    # reader can see how often the runtime shed load.
+    record["overload_rejected"] = record["totals"]["overload_rejected"]
     if record["totals"]["http_requests"] < args.requests:
         record["problems"].append(
             "request budget not met: %d < %d"
             % (record["totals"]["http_requests"], args.requests)
         )
+    if record["gil"]["enabled_before"] is not False:
+        record["problems"].append("GIL state before the run is not False")
     if record["gil"]["enabled_after"] is not False:
         record["problems"].append("GIL state after the run is not False")
-    record["qualified"] = not record["problems"]
-    return record
+    record["ended_at"] = _timestamp()
+    return finalize_record(record, args.require_provenance)
 
 
 def validate_args(args):
@@ -728,6 +880,24 @@ def parse_args(argv=None):
         action="store_true",
         help="run the bookkeeping and fixture self-tests, then exit",
     )
+    parser.add_argument(
+        "--commit", default=_git_commit(),
+        help="commit SHA (default: checkout HEAD when available)",
+    )
+    parser.add_argument(
+        "--wheel", default=None, help="wheel filename or path under test",
+    )
+    parser.add_argument(
+        "--host", default=platform.node(), help="host name (default: platform.node())",
+    )
+    parser.add_argument(
+        "--interpreter", default=_interpreter_build(),
+        help="interpreter build string (default: current build)",
+    )
+    parser.add_argument(
+        "--require-provenance", action="store_true",
+        help="fail the run if any provenance field is missing or empty",
+    )
     parser.add_argument("--requests", type=int, default=400)
     parser.add_argument("--workers", type=int, default=8)
     parser.add_argument("--duration", type=float, default=120.0)
@@ -748,6 +918,11 @@ def _valid_namespace():
         max_body_bytes=1048576,
         json=None,
         self_test=False,
+        commit="self-test-sha",
+        wheel="eggserve-0-cp314-cp314t-test.whl",
+        host=platform.node() or "self-test-host",
+        interpreter=_interpreter_build(),
+        require_provenance=False,
     )
 
 
@@ -775,6 +950,32 @@ def self_test():
     for _ in range(40):
         stats.record("stream", "x")
     check("stats-error-cap", len(stats.snapshot()["errors"]) == 25)
+
+    # The documented admission refusal (HTTP 503) is counted separately from
+    # a scenario failure: the runtime sheds excess load deterministically,
+    # which is the contract, not a defect. It still has to be visible.
+    overload_stats = Stats()
+    overload_stats.record_overload("stream")
+    overload_stats.record_overload("post")
+    overload_snapshot = overload_stats.snapshot()
+    check(
+        "overload-not-a-failure",
+        overload_snapshot["fail"] == 0
+        and overload_snapshot["ok"] == 0
+        and overload_snapshot["overload_rejected"] == 2
+        and overload_snapshot["overload_by_scenario"]["stream"] == 1
+        and overload_snapshot["overload_by_scenario"]["post"] == 1
+        and overload_snapshot["errors"] == [],
+        repr(overload_snapshot),
+    )
+    overload_stats.record("stream", "boom")
+    check(
+        "overload-and-failure-are-independent",
+        overload_stats.snapshot()["fail"] == 1
+        and overload_stats.snapshot()["overload_rejected"] == 2,
+        repr(overload_stats.snapshot()),
+    )
+    check("overload-status", OVERLOAD_STATUS == 503)
 
     concurrency = Concurrency()
     concurrency.enter()
@@ -839,7 +1040,12 @@ def self_test():
         left.close()
         right.close()
 
-    check("peak-rss-positive", _peak_rss_bytes() > 0)
+    # The peak-RSS probe is an observation, not a gate: it is positive where
+    # `resource` exists and 0 on the Windows target, where it does not.
+    check(
+        "peak-rss-available",
+        _peak_rss_bytes() > 0 if resource is not None else _peak_rss_bytes() == 0,
+    )
     check("gil-probe", _gil_enabled() in (True, False, None))
 
     interpreter = _interpreter()
@@ -850,12 +1056,19 @@ def self_test():
     )
 
     record = _empty_record(_valid_namespace())
+    record["started_at"] = "2026-12-06T00:00:00Z"
+    record["ended_at"] = "2026-12-06T00:00:01Z"
     encoded = json.dumps(record, sort_keys=True)
     decoded = json.loads(encoded)
     required = {
         "plan",
         "tool",
+        "commit",
+        "wheel",
+        "host",
         "interpreter",
+        "started_at",
+        "ended_at",
         "gil",
         "config",
         "phases",
@@ -865,6 +1078,37 @@ def self_test():
         "qualified",
     }
     check("record-shape", required.issubset(decoded))
+    check(
+        "provenance-complete-record-validates",
+        validate_provenance(decoded) == [],
+        repr(validate_provenance(decoded)),
+    )
+    missing_record = json.loads(encoded)
+    del missing_record["wheel"]
+    missing_errors = validate_provenance(missing_record)
+    check(
+        "provenance-missing-field-fails-validation",
+        any("wheel" in error for error in missing_errors),
+        repr(missing_errors),
+    )
+    empty_record = json.loads(encoded)
+    empty_record["host"] = " "
+    empty_errors = validate_provenance(empty_record)
+    check(
+        "provenance-empty-field-fails-validation",
+        any("host" in error for error in empty_errors),
+        repr(empty_errors),
+    )
+    required_run = json.loads(encoded)
+    required_run.pop("wheel")
+    required_run["problems"] = []
+    finalize_record(required_run, True)
+    check(
+        "require-provenance-run-fails-when-unavailable",
+        not required_run["qualified"]
+        and any("wheel" in problem for problem in required_run["problems"]),
+        repr(required_run["problems"]),
+    )
 
     namespace = _valid_namespace()
     check("validate-accepts", validate_args(namespace) == [])
@@ -909,11 +1153,13 @@ def main(argv=None):
             handle.write("\n")
     totals = record["totals"]
     print(
-        "soak: %d http requests (%d ok, %d fail), tunnel=%d, disconnect=%d, %.1fs, qualified=%s"
+        "soak: %d http requests (%d ok, %d fail, %d overload-rejected),"
+        " tunnel=%d, disconnect=%d, %.1fs, qualified=%s"
         % (
             totals["http_requests"],
             totals["ok"],
             totals["fail"],
+            totals["overload_rejected"],
             totals["by_scenario"]["tunnel"]["ok"],
             totals["by_scenario"]["disconnect"]["ok"],
             record["duration_seconds"],

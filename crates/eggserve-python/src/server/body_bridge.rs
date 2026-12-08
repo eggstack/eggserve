@@ -264,6 +264,70 @@ pub(super) fn spawn_python_stream_producer(
 // Python RequestBody — wraps Rust RequestBody
 // ---------------------------------------------------------------------------
 
+#[derive(Debug, PartialEq, Eq)]
+enum RequestBodySlotError {
+    Consumed,
+    Poisoned,
+}
+
+fn request_body_slot_error_to_pyerr(error: RequestBodySlotError) -> PyErr {
+    match error {
+        RequestBodySlotError::Consumed => {
+            crate::RequestBodyConsumedError::new_err("body already consumed")
+        }
+        RequestBodySlotError::Poisoned => {
+            pyo3::exceptions::PyRuntimeError::new_err("lock poisoned")
+        }
+    }
+}
+
+/// Exclusive temporary owner for body operations that return the body to the slot.
+///
+/// The mutex is held only while taking or restoring the body. Drop restores the
+/// body on ordinary return and during unwinding. A poisoned restore retains the
+/// body in the slot while keeping the poison observable to the next caller.
+struct RequestBodyLease {
+    slot: Arc<std::sync::Mutex<Option<RequestBody>>>,
+    body: Option<RequestBody>,
+}
+
+impl RequestBodyLease {
+    fn take(
+        slot: &Arc<std::sync::Mutex<Option<RequestBody>>>,
+    ) -> Result<Self, RequestBodySlotError> {
+        let slot = Arc::clone(slot);
+        let body = {
+            let mut guard = slot.lock().map_err(|_| RequestBodySlotError::Poisoned)?;
+            guard.take().ok_or(RequestBodySlotError::Consumed)?
+        };
+        Ok(Self {
+            slot,
+            body: Some(body),
+        })
+    }
+
+    fn body_mut(&mut self) -> &mut RequestBody {
+        self.body
+            .as_mut()
+            .expect("request body lease always owns its body")
+    }
+}
+
+impl Drop for RequestBodyLease {
+    fn drop(&mut self) {
+        let Some(body) = self.body.take() else {
+            return;
+        };
+        let mut guard = match self.slot.lock() {
+            Ok(guard) => guard,
+            Err(poisoned) => poisoned.into_inner(),
+        };
+        // Only the lease owner can restore, so the slot is empty here; even
+        // after poison, preserve the body and leave poison visible to callers.
+        *guard = Some(body);
+    }
+}
+
 /// Python-facing one-shot request body.
 ///
 /// `read()`, `read_chunk()`, and `iter_chunks()` are mutually exclusive
@@ -471,51 +535,32 @@ impl PyRequestBody {
     /// for use via `asyncio.to_thread` in async handlers so the event loop
     /// stays responsive; direct calls block the caller.
     fn read_chunk<'py>(&self, py: Python<'py>) -> PyResult<Option<Bound<'py, PyBytes>>> {
-        // Take-then-put so the std Mutex is never held across `block_on`.
-        // Marks incremental mode: terminal `read()`/`iter_chunks()` are
-        // refused from here on (single-mode exclusivity).
+        // The lease releases the mutex before block_on and restores the body
+        // on all exits; only an owner switches the body into incremental mode.
+        let mut lease =
+            RequestBodyLease::take(&self.inner).map_err(request_body_slot_error_to_pyerr)?;
         self.incremental.store(true, Ordering::Release);
-        let mut body = {
-            let mut guard = self
-                .inner
-                .lock()
-                .map_err(|_| pyo3::exceptions::PyRuntimeError::new_err("lock poisoned"))?;
-            guard
-                .take()
-                .ok_or_else(|| crate::RequestBodyConsumedError::new_err("body already consumed"))?
-        };
         let handle = self.handle.clone();
-        let result = py.detach(|| handle.block_on(async { body.next_chunk().await }));
+        let (result, mut lease) = py.detach(move || {
+            let result = handle.block_on(async { lease.body_mut().next_chunk().await });
+            (result, lease)
+        });
+        let received = lease.body_mut().bytes_received();
+        self.final_bytes_received.store(received, Ordering::Release);
+        drop(lease);
         match result {
             Ok(Some(chunk)) => {
-                let received = body.bytes_received();
-                self.final_bytes_received.store(received, Ordering::Release);
                 let bytes = PyBytes::new(py, &chunk);
                 // Not terminal: return body for future reads/trailers.
-                if let Ok(mut guard) = self.inner.lock() {
-                    *guard = Some(body);
-                }
                 Ok(Some(bytes))
             }
             Ok(None) => {
-                let received = body.bytes_received();
-                self.final_bytes_received.store(received, Ordering::Release);
                 self.final_complete.store(true, Ordering::Release);
                 // Terminal: keep body for `trailers()` (which needs `&mut`).
-                if let Ok(mut guard) = self.inner.lock() {
-                    *guard = Some(body);
-                }
                 Ok(None)
             }
             Err(e) => {
-                let received = body.bytes_received();
-                self.final_bytes_received.store(received, Ordering::Release);
-                // Preserve the failed body for `trailers()` probing (which
-                // will surface `InvalidTrailers`/terminal state); drop on
-                // lock failure.
-                if let Ok(mut guard) = self.inner.lock() {
-                    *guard = Some(body);
-                }
+                // The lease has restored the failed body for trailer probing.
                 let raw: RawBodyError = e.into();
                 Err(raw_body_error_to_pyerr(raw))
             }
@@ -535,21 +580,15 @@ impl PyRequestBody {
     /// after either always raises `RequestBodyConsumedError`.
     /// Intended for `asyncio.to_thread` in async handlers.
     fn trailers(&self, py: Python<'_>) -> PyResult<Option<Vec<(String, String)>>> {
-        let mut body = {
-            let mut guard = self
-                .inner
-                .lock()
-                .map_err(|_| pyo3::exceptions::PyRuntimeError::new_err("lock poisoned"))?;
-            guard
-                .take()
-                .ok_or_else(|| crate::RequestBodyConsumedError::new_err("body already consumed"))?
-        };
+        let mut lease =
+            RequestBodyLease::take(&self.inner).map_err(request_body_slot_error_to_pyerr)?;
         let handle = self.handle.clone();
-        let result = py.detach(|| handle.block_on(async { body.trailers().await }));
-        // Always return the body (trailers() takes `&mut`, body stays owned).
-        if let Ok(mut guard) = self.inner.lock() {
-            *guard = Some(body);
-        }
+        let (result, lease) = py.detach(move || {
+            let result = handle.block_on(async { lease.body_mut().trailers().await });
+            (result, lease)
+        });
+        drop(lease);
+        // Lease restoration is complete before translating trailers.
         match result {
             Ok(None) => Ok(None),
             Ok(Some(trailers)) => {
@@ -581,6 +620,75 @@ impl PyRequestBody {
             },
             Err(_) => "<RequestBody lock error>".to_string(),
         }
+    }
+}
+
+#[cfg(test)]
+mod request_body_lease_tests {
+    use super::*;
+    use std::panic::AssertUnwindSafe;
+
+    fn body_slot() -> Arc<std::sync::Mutex<Option<RequestBody>>> {
+        Arc::new(std::sync::Mutex::new(Some(RequestBody::from_bytes(
+            Bytes::from_static(b"body"),
+            4,
+        ))))
+    }
+
+    #[test]
+    fn request_body_lease_preserves_consumed_error_then_restores_body() {
+        let slot = body_slot();
+        let lease = RequestBodyLease::take(&slot).expect("first caller takes body");
+        let losing_slot = Arc::clone(&slot);
+        let (attempt_tx, attempt_rx) = std::sync::mpsc::channel();
+        let loser = std::thread::spawn(move || {
+            attempt_tx.send(()).expect("main test is waiting");
+            RequestBodyLease::take(&losing_slot).err()
+        });
+        attempt_rx
+            .recv()
+            .expect("loser attempts while first lease is held");
+        assert_eq!(
+            loser.join().expect("losing caller returns"),
+            Some(RequestBodySlotError::Consumed)
+        );
+        drop(lease);
+        let mut lease = RequestBodyLease::take(&slot).expect("lease restores body");
+        assert_eq!(lease.body_mut().declared_length(), Some(4));
+    }
+
+    #[test]
+    fn request_body_lease_restores_after_panic() {
+        let slot = body_slot();
+        let panic = std::panic::catch_unwind(AssertUnwindSafe(|| {
+            let _lease = RequestBodyLease::take(&slot).expect("lease acquired");
+            panic!("simulated body operation panic");
+        }));
+        assert!(panic.is_err());
+        let mut lease = RequestBodyLease::take(&slot).expect("drop guard restores body");
+        assert_eq!(lease.body_mut().declared_length(), Some(4));
+    }
+
+    #[test]
+    fn request_body_poison_keeps_body_distinct_from_consumed() {
+        let slot = body_slot();
+        let lease = RequestBodyLease::take(&slot).expect("lease acquired");
+        let poison_slot = Arc::clone(&slot);
+        let panic = std::thread::spawn(move || {
+            let _guard = poison_slot.lock().expect("slot lock acquired");
+            panic!("poison request-body slot during detached operation");
+        });
+        assert!(panic.join().is_err());
+        drop(lease);
+        assert_eq!(
+            RequestBodyLease::take(&slot).err(),
+            Some(RequestBodySlotError::Poisoned)
+        );
+        let guard = slot
+            .lock()
+            .expect_err("poison remains observable")
+            .into_inner();
+        assert!(guard.is_some(), "poisoned slot retains the request body");
     }
 }
 

@@ -141,6 +141,54 @@ def check_workflow(text: str) -> list[str]:
             "free-threaded lane must assert sys._is_gil_enabled() is False"
         )
 
+    # --- Plan 335: post-publish free-threaded installed-wheel check ---
+    post_publish_idx = text.find("post-publish:")
+    if post_publish_idx != -1:
+        post_publish_text = text[post_publish_idx:]
+        matrix_match = re.search(
+            r"(?ms)^      matrix:\n        include:\n(.*?)(?=^    steps:)",
+            post_publish_text,
+        )
+        matrix_entries = matrix_match.group(1) if matrix_match else ""
+        required_free_threaded_entries = (
+            ("Linux x86_64 glibc (free-threaded)", "ubuntu-latest"),
+            ("macOS arm64 (free-threaded)", "macos-latest"),
+            ("Windows x86_64 (free-threaded)", "windows-latest"),
+        )
+        for lane_name, lane_os in required_free_threaded_entries:
+            free_threaded_entry = re.search(
+                rf'(?m)^[ \t]*- name: "{re.escape(lane_name)}"\n'
+                rf"^[ \t]+os: {re.escape(lane_os)}\n"
+                r"^[ \t]+mode: native\n"
+                r'^[ \t]+python-version: "3\.14t"$',
+                matrix_entries,
+            )
+            if free_threaded_entry is None:
+                errors.append(
+                    "post-publish matrix must include the native 3.14t "
+                    f"free-threaded lane {lane_name!r} on {lane_os}"
+                )
+        if "python-version: ${{ matrix.python-version }}" not in post_publish_text:
+            errors.append(
+                "post-publish setup-python must use matrix.python-version "
+                "(no interpreter fallback)"
+            )
+        if "pip install --only-binary=:all:" not in post_publish_text:
+            errors.append(
+                "post-publish native install must remain binary-only "
+                "(must not build from source)"
+            )
+        if (
+            "if: matrix.python-version == '3.14t'" not in post_publish_text
+            or "-X gil=0" not in post_publish_text
+            or "import sys, eggserve._native; assert sys._is_gil_enabled() is False"
+            not in post_publish_text
+        ):
+            errors.append(
+                "post-publish free-threaded lanes must import the installed wheel "
+                "under -X gil=0 and assert sys._is_gil_enabled() is False"
+            )
+
     # --- Track D: explicit QEMU setup + sh (not bash) in minimal images ---
     # Build job QEMU setup (for matrix.qemu_platform).
     if "docker/setup-qemu-action" not in text:
@@ -235,6 +283,30 @@ def cmd_self_test() -> int:
 
     real = load_text(DEFAULT_WORKFLOW)
     check("real workflow passes", real, True)
+    post_publish_ft_lanes = (
+        ("Linux x86_64 glibc (free-threaded)", "ubuntu-latest"),
+        ("macOS arm64 (free-threaded)", "macos-latest"),
+        ("Windows x86_64 (free-threaded)", "windows-latest"),
+    )
+    for lane_name, lane_os in post_publish_ft_lanes:
+        post_publish_entry = (
+            f'          - name: "{lane_name}"\n'
+            f"            os: {lane_os}\n"
+            "            mode: native\n"
+            '            python-version: "3.14t"\n'
+        )
+        check(
+            f"post-publish free-threaded entry removal fails: {lane_name}",
+            real.replace(post_publish_entry, ""),
+            False,
+            f"post-publish matrix must include the native 3.14t free-threaded lane {lane_name!r} on {lane_os}",
+        )
+    check(
+        "post-publish GIL assertion selection removal fails",
+        real.replace("if: matrix.python-version == '3.14t'", "if: false"),
+        False,
+        "post-publish free-threaded lanes must import the installed wheel",
+    )
     # Mutations that must fail.
     check(
         "aggregate missing gate fails",

@@ -16,6 +16,7 @@ from __future__ import annotations
 import ipaddress
 import subprocess
 import sys
+import threading
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Literal, Optional
@@ -233,71 +234,134 @@ def serve_directory(
 class ServerProcess:
     """Manage an eggserve subprocess.
 
-    Launches ``sys.executable -m eggserve`` as a real child process for use
-    in tests and simple embedding. The subprocess uses the same installed
+    Launches ``sys.executable -m eggserve`` as a real child process for use in
+    tests and simple embedding. The subprocess uses the same installed
     wheel/native extension as the parent. This is a subprocess lifecycle
-    manager, not a Python server object.
+    manager, not a Python server object. A second start while the child is
+    running raises RuntimeError and leaves the first child unaffected. Stop
+    is idempotent, and wait returns the cached exit status after stop or on
+    repeated calls.
     """
 
     def __init__(self, config: ServeConfig) -> None:
         self._config = config
+        self._lock = threading.Lock()
         self._process: Optional[subprocess.Popen] = None
+        self._returncode: Optional[int] = None
+        self._stop_started = False
 
     def start(self) -> None:
         """Start the server subprocess.
 
+        A second start while the child is running raises RuntimeError with
+        the stable message "server is already running"; it does not affect
+        the existing child. A completed child may be replaced by a new start.
+
         Raises:
             RuntimeError: If the server is already running.
         """
-        if self._process is not None:
-            raise RuntimeError("server is already running")
+        with self._lock:
+            process = self._process
+            if process is not None:
+                returncode = process.poll()
+                if returncode is None:
+                    raise RuntimeError("server is already running")
+                self._process = None
+                self._returncode = returncode
+                self._stop_started = False
 
-        config = self._config
-
-        argv = [sys.executable, "-m", "eggserve"] + _config_to_argv(config)
-
-        self._process = subprocess.Popen(
-            argv,
-            stdout=subprocess.PIPE if config.log_format == "none" else None,
-            stderr=subprocess.PIPE if config.log_format == "none" else None,
-        )
+            self._returncode = None
+            config = self._config
+            argv = [sys.executable, "-m", "eggserve"] + _config_to_argv(config)
+            self._process = subprocess.Popen(
+                argv,
+                stdout=subprocess.PIPE if config.log_format == "none" else None,
+                stderr=subprocess.PIPE if config.log_format == "none" else None,
+            )
 
     def stop(self, timeout: float | None = None) -> None:
-        """Stop the server subprocess.
+        """Stop the server subprocess; repeated calls are safe and idempotent.
+
+        Stopping a never-started instance is a no-op. At most one call sends
+        terminate to a given child. The exit status is retained so wait after
+        stop still returns it.
 
         Args:
             timeout: Seconds to wait for graceful shutdown before killing.
         """
-        if self._process is None:
-            return
+        with self._lock:
+            process = self._process
+            if process is None:
+                return
+            if self._stop_started:
+                send_terminate = False
+            else:
+                self._stop_started = True
+                try:
+                    process.terminate()
+                except BaseException:
+                    self._stop_started = False
+                    raise
+                send_terminate = True
 
-        process = self._process
-        process.terminate()
-        try:
-            process.communicate(timeout=timeout)
-        except subprocess.TimeoutExpired:
-            process.kill()
-            process.communicate()
-        self._process = None
+        if send_terminate:
+            try:
+                process.communicate(timeout=timeout)
+            except subprocess.TimeoutExpired:
+                process.kill()
+                process.communicate()
+            returncode = process.returncode
+            if returncode is None:
+                returncode = process.wait()
+        else:
+            returncode = process.wait()
+
+        self._record_exit(process, returncode)
 
     def wait(self) -> int:
-        """Wait for the server to exit. Returns the exit code."""
-        if self._process is None:
-            raise RuntimeError("server is not running")
-        returncode = self._process.wait()
-        self._process = None
+        """Wait for and return the exit code, including after stop.
+
+        Repeated calls return the same cached exit code. Calling wait before
+        the first start raises RuntimeError.
+
+        Raises:
+            RuntimeError: If the server has never been started.
+        """
+        with self._lock:
+            process = self._process
+            if process is None:
+                if self._returncode is None:
+                    raise RuntimeError("server is not running")
+                return self._returncode
+
+        returncode = process.wait()
+        self._record_exit(process, returncode)
         return returncode
+
+    def _record_exit(self, process: subprocess.Popen, returncode: int) -> None:
+        """Cache a completed child's status without overwriting a newer child."""
+        with self._lock:
+            if self._process is process:
+                self._returncode = returncode
+                self._process = None
+                self._stop_started = False
 
     @property
     def is_running(self) -> bool:
-        """Check if the server subprocess is still running."""
-        if self._process is None:
-            return False
-        return self._process.poll() is None
+        """Check whether the tracked server subprocess is still running."""
+        with self._lock:
+            process = self._process
+            return process is not None and process.poll() is None
 
     @property
     def pid(self) -> Optional[int]:
-        """The PID of the server subprocess, or None if not started."""
-        if self._process is None:
-            return None
-        return self._process.pid
+        """Return the tracked PID, or None before start/after exit is recorded.
+
+        A naturally exited child's PID remains available until wait, stop, or
+        restart records its exit.
+        """
+        with self._lock:
+            process = self._process
+            if process is None:
+                return None
+            return process.pid

@@ -1,0 +1,103 @@
+{
+  "commit": "ced465052225d8c4829b27934c096117d4198145",
+  "config": {
+    "duration_requested_seconds": 120.0,
+    "max_python_callbacks": 8,
+    "max_request_body_bytes": 1048576,
+    "pace_ms": 10.0,
+    "request_body_mode": "buffer",
+    "requests_minimum": 400,
+    "workers": 8
+  },
+  "duration_seconds": 120.72,
+  "ended_at": "2026-12-06T14:02:09Z",
+  "gil": {
+    "disabled_build": true,
+    "enabled_after": false,
+    "enabled_before": false
+  },
+  "host": "linux-x86_64-glibc@Linux-X64",
+  "interpreter": {
+    "build": "3.14.10 free-threading build (main, Oct 26 2026, 14:18:26) [GCC 15.2.0]",
+    "debug_build": false,
+    "executable": "/home/runner/work/eggserve/eggserve/.venv/bin/python",
+    "gil_disabled_build": true,
+    "gil_enabled_probe": false,
+    "gil_enabled_probe_available": true,
+    "implementation": "cpython",
+    "machine": "x86_64",
+    "os": "Linux-7.0.0-1018-aws-x86_64-with-glibc2.43",
+    "platform": "linux-x86_64",
+    "version": "3.14.10"
+  },
+  "overload_rejected": 0,
+  "phases": [
+    {
+      "client_peak_concurrency": 8,
+      "index": 0,
+      "seconds": 60.097,
+      "server_peak_concurrency": 6,
+      "stuck_threads": [],
+      "tunnel_queue_remaining": 0
+    },
+    {
+      "client_peak_concurrency": 6,
+      "index": 1,
+      "seconds": 60.068,
+      "server_peak_concurrency": 4,
+      "stuck_threads": [],
+      "tunnel_queue_remaining": 0
+    }
+  ],
+  "plan": "334",
+  "problems": [],
+  "qualified": true,
+  "resources": {
+    "peak_rss_bytes": 317161472,
+    "threads_at_end": 1
+  },
+  "started_at": "2026-12-06T14:00:08Z",
+  "tool": "soak-python-free-threaded",
+  "totals": {
+    "by_scenario": {
+      "disconnect": {
+        "fail": 0,
+        "ok": 600
+      },
+      "iter": {
+        "fail": 0,
+        "ok": 23811
+      },
+      "post": {
+        "fail": 0,
+        "ok": 23810
+      },
+      "race": {
+        "fail": 0,
+        "ok": 23811
+      },
+      "stream": {
+        "fail": 0,
+        "ok": 23810
+      },
+      "tunnel": {
+        "fail": 0,
+        "ok": 597
+      }
+    },
+    "errors": [],
+    "fail": 0,
+    "http_requests": 95242,
+    "ok": 96439,
+    "overload_by_scenario": {
+      "disconnect": 0,
+      "iter": 0,
+      "post": 0,
+      "race": 0,
+      "stream": 0,
+      "tunnel": 0
+    },
+    "overload_rejected": 0
+  },
+  "wheel": "eggserve-0.2.5-cp314-cp314t-manylinux_2_17_x86_64.manylinux2014_x86_64.whl"
+}

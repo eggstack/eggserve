@@ -1,11 +1,22 @@
 # Python Facade Milestone 332 — Free-threaded contention evidence and Beta→Stable promotion
 
-Status: ready for handoff (hard dependency: Milestone 330; soft dependency:
-Milestone 331)
+Status: blocked for the tier decision (hard dependencies: Milestones 331, 335, 336, 337). The evidence work packages A–D may proceed in parallel; the Beta→Stable decision cannot be taken until those close.
 
-Repository baseline: the Milestone 330 merge commit. Plan 330 lands the
-free-threaded family as **Beta**; this milestone is the only owner of the
+Repository baseline: merged `main` `e6843eb` (PR #9). Plan 330 landed the
+free-threaded family as **Beta**; this milestone remains the only owner of the
 Beta→Stable decision.
+
+> **Audit refresh — 2026-12-06.** The post-merge audit confirmed §3.2 and did
+> not add evidence work: provenance, the three-target soak (including Windows
+> x86_64), the bounded CI contention step, and the no-publication aggregate
+> are already work packages A–D. Two planning corrections follow. First,
+> Milestone 331 is a **hard** prerequisite, not soft: §13-5 already requires no
+> open Medium-or-higher finding, so the decision cannot precede that closure.
+> Second, the promotion criteria now name Milestone 335 (post-publish
+> free-threaded release coverage) and Milestone 336 (record and tier
+> consistency), and criterion 5's Medium-or-higher rule now covers Milestone
+> 337 (residual robustness). If any is unmet, the closure retains Beta and
+> names the blocker; none is silently bypassed.
 
 Source roadmap:
 
@@ -43,6 +54,9 @@ statement when the evidence supports it.
   the compile check, and the soak script; this milestone consumes them.
 - Milestone 331 closes the concurrency-contract findings; a promotion
   decision must not precede those fixes.
+- Milestones 335 and 336 close the release-lane and record gaps the audit
+  tied to the Stable claim; criteria 9-10 make them prerequisites. Milestone
+  337 closes the residual Medium findings, so criterion 5 now names it too.
 - The branch's own tier record says "wheel filenames are the authority" and
   "no partial promotion"; this milestone supplies exactly that authority.
 
@@ -250,6 +264,8 @@ advanced.
 ## 8. Failure, cancellation, restart, and contention semantics
 
 - Any failed target retains Beta; there is no "two of three" promotion.
+- An unmet Milestone 331, 335, 336, or 337 retains Beta; the closure names
+  the prerequisite that failed.
 - A soak problem is fail-closed: record it, do not rerun until it passes and
   then report only the pass.
 - Runner unavailability is a blocker, not a reason to substitute a different
@@ -343,11 +359,18 @@ Do not claim a command that was not actually run.
 3. The records use the exact wheels from the `publish_target: none` release
    aggregate of the promotion commit (filenames and hashes match).
 4. The bounded contention gate is green in CI on the free-threaded lane.
-5. No Medium-or-higher finding is open from Milestone 331 or this milestone.
+5. No Medium-or-higher finding is open from Milestone 331, Milestone 337,
+   or this milestone.
 6. The GIL `cp311-abi3` family is unchanged.
 7. No publication is claimed.
 8. The tier change and its evidence land in one commit set, with the closure
    record naming the run URL and wheel hashes.
+9. Milestone 335 is closed: the post-publish lane exercises a
+   `cp314-cp314t` wheel with the GIL-free assertion, and the metadata gate
+   rejects a wrong-family wheel when the free-threaded family is expected.
+10. Milestone 336 is closed: the suite-count authority is reconciled (or
+    explicitly recorded unresolved) and no closure records an unreversed
+    Stable statement.
 
 If any criterion is unmet, the tier stays Beta and the closure names the
 blocker.
@@ -359,9 +382,11 @@ Stop and report when:
 - a required runner or target is unavailable;
 - a target fails the soak and the failure is not understood;
 - the wheel bytes tested differ from the aggregate artifacts;
-- the promotion would require a code change (that belongs to 331);
+- the promotion would require a code change (that belongs to 331 or 337);
 - the owner has not confirmed the aggregate-as-release reading for the Stable
   tier;
+- Milestone 331, 335, 336, or 337 is unmet and the closure cannot state a
+  truthful tier;
 - the tier change would touch a doc outside the listed set in a way that
   changes unrelated claims.
 

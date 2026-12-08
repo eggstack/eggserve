@@ -594,6 +594,31 @@ class _AsyncStreamMarker:
         self.trailers = trailers
 
 
+class _PermitTransfer:
+    """Tracks whether a dispatch permit was handed to a streaming producer.
+
+    A dispatch releases its ``max_async_tasks`` permit unless the streaming
+    bridge took ownership of it. Ownership transfers only once the producer
+    task exists, so a bridge that cannot start (a closed event loop, for
+    example) leaves the permit with the dispatch instead of stranding it
+    (Plan 337 work package B).
+    """
+
+    __slots__ = ("_transferred",)
+
+    def __init__(self) -> None:
+        self._transferred = False
+
+    @property
+    def transferred(self) -> bool:
+        """Whether the producer task now owns the permit."""
+        return self._transferred
+
+    def mark_transferred(self) -> None:
+        """Record that the producer task owns the permit."""
+        self._transferred = True
+
+
 class _AsyncStreamBridgeIterator:
     """Explicit sync-iterator lifetime owner for async streaming (Plan 257).
 
@@ -863,9 +888,20 @@ class AsyncServer:
             sem: asyncio.Semaphore = outer._sem  # type: ignore[assignment]
             # `run_coroutine_threadsafe` needs the loop; blocking wait below
             # releases the GIL (condition wait) so the loop can run.
-            fut: concurrent.futures.Future = asyncio.run_coroutine_threadsafe(
-                outer._dispatch_one(sync_req, handler, sem, loop), loop
-            )
+            coro = outer._dispatch_one(sync_req, handler, sem, loop)
+            try:
+                fut: concurrent.futures.Future = asyncio.run_coroutine_threadsafe(
+                    coro, loop
+                )
+            except RuntimeError as exc:
+                # The event loop was closed between the request arriving and
+                # the dispatch. Close the coroutine explicitly so it cannot
+                # become an un-awaited RuntimeWarning, and raise a typed
+                # error that names the closed loop (Plan 337 work package B).
+                coro.close()
+                raise RuntimeError(
+                    "event loop is closed; the async handler could not be dispatched"
+                ) from exc
             # Bound the blocking wait by handler timeout (honest: EggServe
             # stops waiting and closes the HTTP request on timeout, but
             # cannot kill Python code; the app task continues until it
@@ -893,9 +929,12 @@ class AsyncServer:
         # Try-acquire (no waiting): overload -> deterministic 503.
         acquired = False
         # When streaming, permit ownership transfers to the producer task
-        # (released on completion, not here). Local per-dispatch flag (no
-        # shared `self` state — concurrent dispatches must not race).
-        transfer_permit = False
+        # (released on completion, not here). The transfer is recorded by the
+        # streaming bridge itself, so a bridge that cannot start releases the
+        # permit here instead of stranding it (Plan 337 work package B).
+        # Local per-dispatch state (no shared `self` state — concurrent
+        # dispatches must not race).
+        transfer = _PermitTransfer()
         try:
             # Try-acquire without waiting (deterministic 503 on exhaustion;
             # no unbounded queue). `locked()` + immediate `acquire()` is
@@ -923,17 +962,16 @@ class AsyncServer:
 
                 return _Resp.text(500, "Internal Server Error")
             if isinstance(result, _AsyncStreamMarker):
-                transfer_permit = True
-                return await self._bridge_streaming(result, areq, loop, sem)
+                return await self._bridge_streaming(result, areq, loop, sem, transfer)
             return result
         finally:
-            if acquired and not transfer_permit:
+            if acquired and not transfer.transferred:
                 try:
                     sem.release()
                 except ValueError:
                     pass
 
-    async def _bridge_streaming(self, marker: _AsyncStreamMarker, areq: AsyncRequest, loop, sem) -> Any:
+    async def _bridge_streaming(self, marker: _AsyncStreamMarker, areq: AsyncRequest, loop, sem, transfer: _PermitTransfer) -> Any:
         from eggserve._native import Response as _Resp
 
         queue: asyncio.Queue = asyncio.Queue(maxsize=_ASYNC_BRIDGE_BOUND)
@@ -994,8 +1032,22 @@ class AsyncServer:
                 except asyncio.QueueFull:
                     pass
 
-        # Spawn producer on the loop (tracked for shutdown/cancel).
-        prod_task = loop.create_task(_produce())
+        # Spawn producer on the loop (tracked for shutdown/cancel). The
+        # producer owns the permit from here: it is released by the
+        # producer's done-callback when the response finishes. If the task
+        # cannot be created (a closed event loop) the transfer is NOT
+        # recorded, so the dispatch releases the permit instead of
+        # stranding it (Plan 337 work package B).
+        producer = _produce()
+        try:
+            prod_task = loop.create_task(producer)
+        except BaseException:
+            # The loop refused the task (it is closed). Close the coroutine
+            # so it cannot become an un-awaited RuntimeWarning, and leave
+            # the permit with the dispatch.
+            producer.close()
+            raise
+        transfer.mark_transferred()
         self._tasks.add(prod_task)
 
         def _release_permit(_t):
@@ -1053,7 +1105,23 @@ class AsyncServer:
 
         Tracked tasks are cancelled on `shutdown` (deterministic, no
         orphans). Untracked background tasks may outlive shutdown (discouraged).
+
+        Loop-thread affinity: `track` must be called from the event loop that
+        started this server. A foreign thread raises `RuntimeError` instead of
+        mutating the task set from outside the loop, so `shutdown` can never
+        miss a task that was registered concurrently with it.
         """
+        loop = self._loop
+        if loop is None:
+            raise RuntimeError("AsyncServer.track() requires a started AsyncServer")
+        try:
+            running = asyncio.get_running_loop()
+        except RuntimeError:
+            running = None
+        if running is not loop:
+            raise RuntimeError(
+                "AsyncServer.track() must be called from the event loop that started it"
+            )
         self._tasks.add(task)
 
         def _done(t):

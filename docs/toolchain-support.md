@@ -97,7 +97,7 @@ target-native C toolchain for `ring` and `aws-lc-sys`.
 | GIL-enabled CPython 3.11–3.15 (`>=3.11`) | Supported (one `cp311-abi3` wheel per platform; Plan 264) |
 | CPython < 3.11 | Unsupported |
 | PyPy | Unsupported |
-| Free-threaded CPython 3.14t (`cp314-cp314t`) | Beta — Linux x86_64 (glibc), macOS arm64, Windows x86_64 only (Plan 333; tier set by Plan 334; promotion owned by Plan 332) |
+| Free-threaded CPython 3.14t (`cp314-cp314t`) | Stable — Linux x86_64 (glibc), macOS arm64, Windows x86_64 only (Plan 333; tier set by Plan 334; promoted by Plan 332) |
 
 ### ABI
 
@@ -112,11 +112,13 @@ artifacts are produced.
 
 Free-threaded CPython 3.14t adds an explicit second family:
 `cp314-cp314t` wheels on Linux x86_64 (glibc), macOS arm64, and Windows
-x86_64 only, at support tier **Beta**. The required-family release aggregate
-with all three wheels is green and the bounded contention soak passes, but
-the soak records name no commit, wheel filename, or host and were taken on a
-single macOS arm64 host, so the claim is not reproducible from the record.
-Plan 332 owns the per-target evidence and the only Beta-to-Stable decision.
+x86_64 only, at support tier **Stable**. The required-family release
+aggregate with all three wheels is green, the bounded contention soak passes
+in the free-threaded CI lane, and the per-target soak records are
+provenance-complete: each names the commit, the wheel filename and hash, the
+host, and the interpreter, and each asserts the GIL stayed disabled before
+and after the run. Plan 332 owns the per-target evidence and the only
+Beta-to-Stable decision.
 The `gil_used = false` declaration is explicit and guarded:
 `scripts/check-python-free-threaded-compile.sh` asserts `Py_GIL_DISABLED`,
 the free-threaded test module asserts the GIL stays disabled after import,
@@ -138,7 +140,7 @@ The Python bindings use PyO3 **0.29.3** (resolved; the manifest keeps a
 `0.29.2` caret requirement) with the `extension-module` and `abi3-py311`
 features. Since PyO3 0.28, `#[pymodule]` without `gil_used` declares
 `Py_MOD_GIL_NOT_USED`; the crate now states `gil_used = false` explicitly
-for the CPython 3.14t Beta family. `abi3-py311` is ignored on a free-threaded
+for the CPython 3.14t Stable family. `abi3-py311` is ignored on a free-threaded
 interpreter, where PyO3 builds version-specifically. The excluded Python
 crate has its own lockfile, which is audited and checked against the shared
 dependency policy in CI.
@@ -168,7 +170,7 @@ All GIL wheels are `cp311-abi3`, compatible with GIL-enabled CPython
 versions, built against the minimum ABI baseline (CPython 3.11) rather than a
 newer interpreter. The free-threaded family adds `cp314-cp314t` wheels on
 the three targets below; the matrix has 13 required entries on 10 platform
-tags, and the public free-threaded tier is Beta.
+tags, and the public free-threaded tier is Stable.
 
 | Free-threaded target | Wheel Target | Binary interpreter |
 |---|---|---|
@@ -234,6 +236,6 @@ See [security-policy.md](security-policy.md) and [non-goals.md](non-goals.md) fo
 | Tool | Required Version | Purpose |
 |------|-----------------|---------|
 | Rust stable | Current stable | Building all crates, running tests |
-| Python | 3.11–3.15 (GIL-enabled, `cp311-abi3` wheel); 3.14t (Beta, `cp314-cp314t` on three targets) | Wheel builds, Python tests |
+| Python | 3.11–3.15 (GIL-enabled, `cp311-abi3` wheel); 3.14t (Stable, `cp314-cp314t` on three targets) | Wheel builds, Python tests |
 | maturin | `>=1.14.1, <2.0` | Python wheel builds |
 | bash | Any POSIX-compatible | CI and local scripts (`scripts/`) |

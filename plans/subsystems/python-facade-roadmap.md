@@ -151,7 +151,12 @@ Known gaps at the baseline:
   concurrency contracts the audit found; Milestone 332 owns the per-target
   contention evidence and the only Beta→Stable decision. That adoption
   landed on 2026-11-28: the branch records are 333/334 and the family is
-  **Beta**.
+  **Beta**. The 2026-12-06 post-merge audit confirmed Beta, strengthened 331's
+  lifecycle and GIL-probe work packages, and added 335 (release lane), 336
+  (record consistency), and 337 (residual robustness); 332 remains the only
+  promotion owner and now names 331/335/336/337 as hard prerequisites. All
+  four closed on 2026-12-06, and Milestone 332 then promoted the family to
+  **Stable** on the strength of provenance-complete per-target soak records.
 
 ## 5. Target architecture
 
@@ -172,8 +177,11 @@ core compatibility runtime + static authority (closed)
     +--> Milestone 334 (3.14t qualification and tier decision, closed at Beta; renumbered 327)
     `--> Milestone 330 (free-threaded 3.14t adoption, Beta)
              |
-             +--> Milestone 331 (concurrency contract hardening, hard)
-             `--> Milestone 332 (contention evidence + tier promotion, hard; 331 soft)
+             +--> Milestone 331 (concurrency contract hardening, closed)
+             +--> Milestone 335 (post-publish release lane, closed)
+             +--> Milestone 336 (record and tier consistency, closed)
+             +--> Milestone 337 (residual robustness, closed)
+             `--> Milestone 332 (contention evidence + tier promotion, closed: Stable)
 ```
 
 Milestone 311 has no hard dependency on other open milestones; it depends
@@ -184,7 +192,10 @@ Milestone 330 integrated the adjacent free-threaded branch and renumbered its
 records to 333/334, which stay closed as the originating capability and
 qualification records. Milestone 331 depends on 330 for the landed declaration
 and test module; Milestone 332 depends on 330 for the wheel family and treats
-331's fixes as a soft prerequisite for any promotion decision.
+331's fixes, 335's release lane, 336's record reconciliation, and 337's
+residual Medium findings as hard promotion prerequisites (criterion 5 covers
+337). Milestone 337 remains an independent corrective over the same bridge;
+its own hard dependency is 330.
 
 ## 7. Milestones
 
@@ -284,6 +295,9 @@ Dependencies: Milestone 330 (hard; supplies the explicit declaration, the
 free-threaded test module, and the tunnel `recv` guard this milestone must
 not duplicate).
 
+Audit refresh (2026-12-06): work package D owns double construction and
+the shared `_serve_done` event; work package F adds an in-handler GIL probe.
+
 Deliverable boundary: one shared take/restore helper with a typed
 concurrent-entry error; regression tests for each contract; no public API
 removal, no worker-count knob, no admission/default change.
@@ -295,7 +309,7 @@ Exit conditions: a concurrent `BodySource` read returns the bytes once or
 raises; sequential re-reads are unchanged; the facade close/serve race is
 deterministic; the suite passes on both wheel families.
 
-### Milestone 332 — Free-threaded contention evidence and Beta→Stable promotion
+### Milestone 332 — Free-threaded contention evidence and Beta→Stable promotion (closed: Stable)
 
 Class: infrastructure
 
@@ -305,8 +319,10 @@ contention subset in the free-threaded CI job, and a `publish_target: none`
 aggregate — then decide Beta→Stable from that evidence.
 
 Dependencies: Milestone 330 (hard; wheel family, CI lane, soak script);
-Milestone 331 (soft; a promotion decision should not precede the
-concurrency-contract fixes).
+Milestones 331, 335, 336, and 337 (hard; the concurrency contract, the
+post-publish release lane, the record reconciliation, and the residual
+Medium findings are promotion criteria 5, 9, and 10). All four closed on
+2026-12-06.
 
 Deliverable boundary: qualification scripts, CI, records, and the tier
 statement. No product behavior, no publication, no new target, no timing
@@ -317,7 +333,11 @@ can be reproduced from a commit and a wheel filename, on every claimed
 platform.
 
 Exit conditions: every promotion criterion is met and the classifier/doc
-change lands with the evidence, or Beta is retained with the blocker named.
+change lands with the evidence, or Beta is retained with the failed
+prerequisite and evidence gap named.
+
+Outcome: every criterion met on 2026-12-06; the family is **Stable**.
+Closure: `plans/closure/python-facade/332-free-threaded-contention-evidence-and-promotion.md`.
 
 ### Milestone 333 — Free-threaded CPython 3.14t staged support (closed; renumbered from 326)
 
@@ -390,6 +410,74 @@ reversed the promotion to **Beta**; Milestone 332 owns the per-target
 evidence and the decision.
 
 
+### Milestone 335 — Free-threaded post-publish release lane and wheel-tag guard
+
+Class: infrastructure
+
+Objective: make the release-process contract true after publication: the
+post-publish lane installs and imports a `cp314-cp314t` wheel with the
+GIL-free assertion, and the cheap metadata gate requires the declared wheel
+family instead of accepting any family token.
+
+Dependencies: Milestone 330 (hard; supplies the family and release gates);
+supports Milestone 332 criterion 9.
+
+Deliverable boundary: `.github/workflows/release.yml`, the metadata gate and
+its self-test, `check-release-workflow.py`, and `docs/release-process.md`.
+No product, tier, target, or publication change.
+
+User or operator value: a free-threaded-only index defect is observed by the
+release lane, and a wrong-family `dist/` cannot pass the cheap gate.
+
+Exit conditions: the post-publish lane covers `3.14t`; a wrong-family wheel
+fails the metadata gate by mutation test; the 13-pair aggregate and GIL family
+are unchanged.
+
+### Milestone 336 — Free-threaded record and tier consistency
+
+Class: polish
+
+Objective: make the merged records internally consistent without rewriting
+history: correction blocks for closure 333 §11 ("now Stable") and closure 334
+§7 ("Promote to Stable"), a recorded recount for the `861`/`864` suite
+count (or an explicit unresolved record), and a sweep of live counts.
+
+Dependencies: Milestone 330 (hard; supplies the records and the merge
+amendments); supports Milestone 332 criterion 10.
+
+Deliverable boundary: additive correction blocks, the registry/roadmap counts,
+and a recorded recount when an interpreter is available. No product, tier,
+classifier, workflow, or historical-body rewrite.
+
+User or operator value: a reader cannot quote a merged record to claim Stable
+or a count the repository cannot reproduce.
+
+Exit conditions: both closures state Beta at the header and carry a correction
+block; the count is reconciled with a recorded run or explicitly unresolved;
+live surfaces agree.
+
+### Milestone 337 — Residual free-threading robustness
+
+Class: invariant
+
+Objective: close the findings outside Milestone 331's state machines:
+`ServerProcess` lifecycle races, the closed-loop `max_async_tasks` permit
+leak, the user-iterable single-consumer contract, the tunnel `recv`
+panic-safe flag, the poisoned-slot restore, `Response.body()` clone offset,
+and the `extensions_map`/Threading documentation.
+
+Dependencies: Milestone 330 (hard); Milestone 331 (soft; defines the shared
+one-shot and facade state machines this milestone must not duplicate).
+
+Deliverable boundary: `crates/eggserve-python` and its docs/stubs only. No
+public API removal, worker-shape change, new dependency, or `unsafe`.
+
+User or operator value: residual concurrent use fails with a typed error or is
+explicitly documented, instead of corrupting data or leaking a permit.
+
+Exit conditions: each finding is fixed or documented-plus-tested; the suite
+passes on both wheel families; no 331 work package is redesigned.
+
 ## 8. Cross-cutting requirements
 
 ### Storage and migration
@@ -458,6 +546,11 @@ and runs the suite plus `test_free_threaded.py`.
   tier, the documentation, and `max_python_callbacks=1` are the mitigation.
 - Routine CI has no TSan or adversarial soak; the promotion gate names that
   evidence explicitly.
+- The merged free-threaded records still contain an unreversed Stable sentence
+  and an unreconciled test count. Milestone 336 corrects the records; until
+  then the classifier and `docs/toolchain-support.md` are the tier authority.
+- The post-publish release lane is GIL-only while `docs/release-process.md`
+  promises a free-threaded smoke; Milestone 335 closes the gap.
 - Free-threaded interpreters are not guaranteed in every release lane
   (ARMv7, Windows arm64, musl), so the family starts on three targets only.
 
@@ -475,7 +568,10 @@ behavior.
 | 311 | closed | `plans/implementation/python-facade/311-directory-listing-renderer-consolidation.md` | `plans/closure/python-facade/311-directory-listing-renderer-consolidation.md` | One listing renderer: the bridge delegates to `eggserve-static`, so both surfaces emit byte-identical HTML and enforce the same 1 MiB response-byte ceiling. Gate rule `check_plan311_listing_renderer_authority`. Reported follow-up: six pre-existing clippy lints in the excluded Python crate, which belong to Milestone 313's scope. |
 | 322 | closed | `plans/implementation/python-facade/322-streamed-response-producer-lifecycle-bounds.md` | `plans/closure/python-facade/322-streamed-response-producer-lifecycle-bounds.md` | `Response.stream` spawns a detached producer thread per response. The empty-yield branch never checks the closed receiver, and the callback permit ends before the producer runs, so a blocking/endless iterator can accumulate threads after disconnect/timeout. The plan checks closure before each pull, bounds producers with an admission permit, and documents the non-interruptible `__next__` limitation. |
 | 330 | closed | `plans/implementation/python-facade/330-free-threaded-314t-branch-adoption.md` | `plans/closure/python-facade/330-free-threaded-314t-branch-adoption.md` | Integrates the adjacent free-threaded branch as Beta; renumbers its records; resolves the three merge conflicts; adds the declaration/tier guard. Hard dependency: none. |
-| 331 | ready | `plans/implementation/python-facade/331-free-threading-concurrency-contract-hardening.md` | (to be written) | `BodySource` lost read, body-bridge restore consistency, single-consumer regressions, facade close/serve, async affinity, test atomicity, runtime envelope. Hard dependency: 330. |
-| 332 | ready | `plans/implementation/python-facade/332-free-threaded-contention-evidence-and-promotion.md` | (to be written) | Provenance-complete three-target soak, bounded CI gate, aggregate evidence, Beta→Stable decision. Hard: 330; soft: 331. |
+| 331 | closed | `plans/implementation/python-facade/331-free-threading-concurrency-contract-hardening.md` | `plans/closure/python-facade/331-free-threading-concurrency-contract-hardening.md` | `BodySource` lost read, body-bridge restore consistency, single-consumer regressions, facade close/serve, async affinity, test atomicity, runtime envelope. Closed in `03d9e99`: an explicit `Ready`/`Busy`/`Consumed` body slot with a drop-safe restore and a typed `body_in_use` error, one shared request-body take/restore lease, a lifecycle-locked facade with per-call serve events, and loop-thread-only `track()`. 873 tests OK on both wheel families against the commit's own wheels; the runtime envelope showed no deadlock and no starvation, so the 2-worker shape is unchanged. No public API, default, or dependency change. |
+| 332 | closed | `plans/implementation/python-facade/332-free-threaded-contention-evidence-and-promotion.md` | `plans/closure/python-facade/332-free-threaded-contention-evidence-and-promotion.md` | Provenance-complete three-target soak, bounded CI gate, aggregate evidence, Beta→Stable decision. Closed on 2026-12-06: every promotion criterion met; the free-threaded family is **Stable**. Three qualified soak records (Linux x86_64 glibc, macOS arm64, Windows x86_64) tied to the exact wheel bytes of the `publish_target: none` aggregate (release run 47657016684), a green bounded contention gate in the free-threaded CI lane, and the four hard prerequisites closed. The GIL `cp311-abi3` family is unchanged; nothing was published. |
 | 333 | closed | `plans/implementation/python-facade/333-free-threaded-cpython-314t-staged-support.md` | `plans/closure/python-facade/333-free-threaded-cpython-314t-staged-support.md` | Beta `cp314-cp314t` family on Linux x86_64 glibc, macOS arm64, and Windows x86_64; family-aware matrix/validators/release lanes; free-threaded CI lane and concurrency tests. Closed with both named conditions observed: CI run 45277923657 (`python-free-threaded` green, 861 tests on CPython 3.14.10t, GIL stays disabled) and release run 45283657891 (exact 13-pair aggregate with the three `-ft` wheels; 5/5 ABI-proof lanes). Renumbered from 326 on merge. |
 | 334 | closed | `plans/implementation/python-facade/334-free-threaded-314t-qualification-and-tier-decision.md` | `plans/closure/python-facade/334-free-threaded-314t-qualification-and-tier-decision.md` | Produced both 333 conditions, added `scripts/soak-python-free-threaded.py` with three zero-error records as the TSan substitute, and evaluated the promotion gate. The branch promoted to Stable; Milestone 330 reversed it to **Beta** because the records name no commit, wheel filename, or host and cover one macOS arm64 host. Milestone 332 owns promotion. Renumbered from 327 on merge. |
+| 335 | closed | `plans/implementation/python-facade/335-free-threaded-post-publish-release-lane.md` | `plans/closure/python-facade/335-free-threaded-post-publish-release-lane.md` | Post-publish `3.14t` lane with the GIL-free assertion; metadata gate requires the declared wheel family. Closed in `8b21615`: three independent native `3.14t` post-publish entries with a `-X gil=0 -W error::RuntimeWarning` assertion, and `wheel_family_errors` in the metadata gate. All release-lane gates and self-tests pass; release run 47647145724 (`publish_target: none`) built all three free-threaded wheels green. No product/tier change. |
+| 336 | closed | `plans/implementation/python-facade/336-free-threaded-record-and-tier-consistency.md` | `plans/closure/python-facade/336-free-threaded-record-and-tier-consistency.md` | Correction blocks for closures 333 §11 and 334 §7; reconcile `861`/`864` with a recorded recount or mark it unresolved; live-count sweep. Closed: the correction blocks are purely additive, and the recount settles the count — `Ran 864 tests` on both lanes at the correction commit `d626984` (closure 330's merged number confirmed) and `Ran 885 tests` on both lanes at the final implementation commit `15773ea`; the `+3` from closure 333's branch count `861` is exactly three `TestConfigValidation` methods added by Plan 320. |
+| 337 | closed | `plans/implementation/python-facade/337-residual-free-threading-robustness.md` | `plans/closure/python-facade/337-residual-free-threading-robustness.md` | `ServerProcess` races, closed-loop permit leak, user-iterable contract, tunnel `recv` flag, poisoned restore, `Response.body()` clones, `extensions_map`/Threading docs. Closed in `15773ea`: a locked `ServerProcess` with one child, an idempotent stop, and a cached exit status; a permit transferred only once the streaming producer exists; a `Tunnel.recv` drop guard; the documented file-clone offset rule; and `extensions_map` snapshotted at configuration. 885 tests OK on both wheel families against the commit's own wheels. |

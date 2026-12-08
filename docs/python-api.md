@@ -54,7 +54,11 @@ filesystem operations. They must be strings without prohibited header
 characters; invalid values fail closed with a generic 500. `extensions_map`
 also applies to native-selected index files. A subclass `guess_type()` hook is
 defined for direct file targets with a suffix, not for index names resolved
-only inside Rust.
+only inside Rust. The extension map is captured when the server is
+configured, like the other static policies: a later class-attribute
+mutation does not change the served Content-Type, and the class dictionary
+is not read again on every request. A subclass `guess_type()` override is
+still consulted per request.
 
 Unknown suffixes use `SimpleHTTPRequestHandler.default_content_type`, which
 defaults to `application/octet-stream`. `extra_response_headers` accepts an
@@ -166,12 +170,17 @@ server.wait()
   empty-chunk branch, so a `b""`-yielding iterator stops. A Python
   `__next__` that blocks indefinitely cannot be interrupted: the thread may
   outlive the request and server shutdown, holding its permit until it
-  returns.
+  returns. A plain iterable is single-consumer: handing the same iterator
+  to two concurrent `Response.stream` requests lets both producers advance
+  it, so the payload is split between the two responses and the split is
+  unspecified. The runtime neither duplicates nor drops chunks and raises
+  no typed error for it, unlike the native one-shot types -- the caller
+  owns the iterable.
 - Interpreter/networking split: Rust owns I/O; at most
   `max_python_callbacks` handlers run concurrently; in-flight admission is
   held before the callback permit. Timeouts close the HTTP request but cannot
   kill Python code.
-- Free-threaded CPython 3.14t (Beta; Linux x86_64 glibc, macOS arm64, Windows
+- Free-threaded CPython 3.14t (Stable; Linux x86_64 glibc, macOS arm64, Windows
   x86_64 only): up to `max_python_callbacks` handlers and the independent
   stream-producer permits execute Python code in parallel. The bridge's Rust
   state stays behind mutexes and atomics, but handler and iterable thread
@@ -182,6 +191,40 @@ server.wait()
   consumed`), and a concurrent `Tunnel.recv` raises
   `RuntimeError("concurrent Tunnel.recv is not supported")`. None of this
   depends on the GIL.
+- `BodySource` concurrent rule: a `BodySource` handed to two threads is
+  one-shot *in time*, not just in content. The first reader takes the body
+  and a second concurrent `read_all()`/`read_range()` raises
+  `BodySourceError` with the stable code `body_in_use` -- never a silently
+  empty or short body. Sequential re-reads are unchanged: each read seeks
+  explicitly and restores the body, so the same bytes come back every time.
+  While a read is in flight the metadata getters report `kind == "busy"`
+  with `length`/`range` of `None` instead of blocking.
+- Compatibility-facade lifecycle: one `eggserve.server` instance owns at
+  most one native runtime. Concurrent `server_activate()` calls observe the
+  existing runtime instead of building a second one, and a `server_close()`
+  that races a start is deterministic -- the start either wins and the close
+  shuts the runtime down, or the close wins and the start raises
+  `RuntimeError("server is closed")`. A closed server is never resurrected and
+  no native runtime is leaked. Every `serve_forever()` call owns its own
+  completion event, so one call exiting never releases another call's close
+  wait.
+- `AsyncServer.track(task)` is loop-thread-only: it must be called from the
+  event loop that started the server. A foreign thread raises `RuntimeError`
+  instead of mutating the task set from outside the loop, so `shutdown()`
+  cannot miss a task that was registered concurrently with it.
+- `ThreadingHTTPServer(max_workers=N)` bounds native callback admission, not
+  Python threads. Handlers run on native worker threads: no daemon threads
+  are created, `threading.current_thread()` is not the caller's thread, and
+  thread-local cleanup does not happen at the end of a request.
+- Runtime envelope: the runtime is a single 2-worker Tokio runtime that
+  carries listeners, body producers, and handler waits. The observed
+  envelope under `max_python_callbacks=8` with mixed body uploads and
+  streamed responses is admission-bounded, not deadlock-bounded: measured
+  peak concurrent callbacks stayed at or below the configured limit on both
+  wheel families, requests past the limit were refused with a deterministic
+  503 rather than queued, and no measurement showed a stuck handler or a
+  starved producer. There is no public worker-count knob; a change to the
+  worker shape needs its own decision.
 
 The six-class `eggserve.server` façade is the primary stdlib-shaped surface;
 `eggserve.lowlevel` is the public runtime/service substrate for downstream
