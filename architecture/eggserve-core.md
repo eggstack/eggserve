@@ -19,7 +19,8 @@ downstream embedding qualification), core-only `0.2.2` Tower repair (Plans
 carried forward on the `0.4.0` line via Plan 300 and then on the corrective
 `0.5.0` line via Plan 305 (`server`/`static`/`h3`/`core 0.5.0`,
 `primitives 0.2.3`, `bin 0.2.3`, wheel `0.2.5`). The crate is now at
-`0.5.0`.
+`0.5.2` on the pending patch line; `0.5.0` remains the most recently
+published version.
 
 Plans 243–258 continue as an API-preserving maintenance index with no
 ownership change: compatibility H1 entry points delegate to the single

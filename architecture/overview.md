@@ -67,12 +67,13 @@ corrective `0.5.0` line that carries the post-0.4.0 fix batch
 (`primitives 0.2.3`, `server`/`static`/`h3`/`core 0.5.0`, `bin 0.2.3`, wheel
 `0.2.5`) with registry-only proof; see
 `plans/implementation/direct-h1-runtime/305-corrective-040x-publication.md`.
-Current versions: `eggserve-server`/`eggserve-static`/
-`eggserve-h3`/`eggserve-core` at `0.5.0`, `eggserve-primitives` at `0.2.3`,
-`eggserve-bin` at `0.2.3`, `eggserve-python` wheel at `0.2.5`
-(Plans 288–291 extend only the direct H1 boundary; 296 WP-A tower edge and
-299 F3 trailer repair ride the 0.4.0 minor; 305 republishes the corrective
-0.5.0 line).
+Current tree: `eggserve-server`/`eggserve-static`/
+`eggserve-h3`/`eggserve-core` at `0.5.2`, `eggserve-primitives` at `0.2.4`,
+`eggserve-bin` at `0.2.4`, `eggserve-python` wheel at `0.2.6` — the pending
+patch line (Plans 288–291 extend only the direct H1 boundary; 296 WP-A tower
+edge and 299 F3 trailer repair ride the 0.4.0 minor; 305 published the
+corrective 0.5.0 line, which remains the most recent published Rust line
+alongside `eggserve-static 0.5.1` and wheel `0.2.5`).
 
 ## What eggserve Is
 

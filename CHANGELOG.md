@@ -1,9 +1,12 @@
 # Changelog
 
-## Unreleased — post-audit maintenance (Plans 320–334)
+## Unreleased — pending `0.5.2` patch line (Plans 320–338)
 
-No version has been published from this work; the Rust line stays on `0.5.x`
-and the wheel on `0.2.5` until a maintainer chooses a release.
+Nothing in this section is published. On 2026-12-08 the maintainer selected
+the patch line and the tree was prepared at `server`/`static`/`h3`/`core
+0.5.2`, `primitives`/`bin 0.2.4`, `eggnet-tls 0.2.6`, and wheel `0.2.6`; the
+most recently published line remains the corrective `0.5.0` set plus
+`eggserve-static 0.5.1` and wheel `0.2.5`.
 
 - **Free-threaded CPython 3.14t (Plans 333–334, 332; Stable).** The extension
   now states `#[pymodule(gil_used = false)]` explicitly and ships an additive
@@ -119,6 +122,16 @@ and the wheel on `0.2.5` until a maintainer chooses a release.
   bound stay separate. This closes the low finding recorded in the 327
   closure. Defaults (4 MiB and 256 KiB), field types, and the CLI/Python
   surfaces are unchanged; H3 remains experimental.
+- **Advisory remediation and patch-line release preparation (Plan 338).**
+  The 2026-12-06 `serde_json` advisories (RUSTSEC-2026-0659, -0649, -0650)
+  are fixed in the distributed lockfile closure by resolving `serde_json`
+  `1.0.157` instead of `1.0.154`, and the yanked `pin-project-lite` `0.2.17`
+  is refreshed to `0.2.19` in all three lockfiles. `serde_json` reaches only
+  the dev-dependency closure, so no source, API, or runtime behavior changes.
+  The patch line above is applied to the manifests, and the dependent crates
+  now require `eggnet-tls = "0.2.6"` so the published `0.2.0` — which
+  predates the bounded identity-PEM read — can never be silently resolved.
+  Nothing is published, tagged, or released by this change.
 
 ## 0.5.1 — `eggserve-static` patch (published 2026-10-23)
 
