@@ -1,5 +1,31 @@
 # CLI, ops, and observability Milestone 342 — Closure Status
 
+> **Correction — Milestone 343 (2026-12-09).** This record is not
+> rewritten. The five procedure findings it left open are discharged,
+> and one further finding is discharged with them.
+>
+> 1. **F4, F5, F7, F8, and F11 are discharged.** Milestone 343 is the
+>    corrective pass `plans/003-planning-process.md` §7 requires. The
+>    release procedure now names the `publish_target: none` rehearsal and
+>    the free-threaded contention soak, the stale CPython 3.15 prerelease
+>    workaround is removed, every `eggserve-h3` requirement states the h3
+>    crate's published `0.5.2`, and the release workflow's `preflight` job
+>    asserts that the release commit is an ancestor of `main`. Each of the
+>    three guards gained the matching rule. Closure:
+>    `plans/closure/cli-ops-observability/343-corrective-release-procedure-and-packaging-parity.md`.
+> 2. **F12 is discharged with them.** The free-threaded contention
+>    evidence now binds to the **publication** run's aggregate — the
+>    artifact the publication uploads — instead of the rehearsal's
+>    rebuild of the same source commit. §4.6.7's byte delta and §5's
+>    first limitation remain true of the `0.5.2` publication; they
+>    describe what that publication did, not what the next one will do.
+> 3. **§1's "the remaining items are ... work for a corrective pass" and
+>    §8's "two items remain open" are historical.** They describe this
+>    record's own scope at publication time. The corrective pass that
+>    discharges them is Milestone 343.
+>
+> Nothing else in this record changes: the published line, the run ids,
+> the checksums, and the §7 findings table are exactly as recorded.
 Status: closed — the `0.5.2` patch line is **published** (2026-12-09). All
 seven crates are on crates.io, the `eggserve 0.5.2` wheel is on PyPI with
 13 files on 10 platform tags (including the three Stable `cp314-cp314t`

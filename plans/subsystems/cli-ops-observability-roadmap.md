@@ -1,6 +1,6 @@
 # CLI, Ops, and Observability Roadmap
 
-Status: active (312–319, 320, 323, 325, and 326 closed; 338, 340, 341, and 342 closed)
+Status: active (312–319, 320, 323, 325, and 326 closed; 338, 340, 341, 342, and 343 closed)
 
 Long-term references:
 
@@ -596,6 +596,46 @@ open among the publication findings, and it does not block the published
 line. Closure:
 `plans/closure/cli-ops-observability/342-0-5-2-patch-line-publication.md`.
 
+### Milestone 343 — Corrective release procedure, packaging parity, and dependency-floor corrections
+
+Class: infrastructure (release procedure, packaging metadata, dependency
+floors), with a documentation component (the PyPI-facing description).
+
+Objective: discharge the five procedure and hygiene findings Milestone
+342's readiness review left open — **F4, F5, F7, F8, and F11** — and make
+the PyPI-facing wheel description identical to the GitHub README.
+
+`plans/003-planning-process.md` §7 requires a corrective pass to be its
+own implementation plan, so this milestone is registered as **343**
+rather than as an amendment to the Plan 342 records. Milestone 342's
+closure record stays as the accepted record of the publication and carries
+an additive correction block naming the discharges.
+
+Dependencies: Milestone 342 (hard, closed) supplies the published line,
+the findings this pass discharges, and the baseline the procedure is
+written against. No new dependency: no crate, no lockfile, no API.
+
+Deliverable boundary: the release procedure text, the release workflow's
+dispatch gate and 3.15 interpreter resolution, the intra-workspace
+`eggserve-h3` floor, and the wheel's packaging metadata. No publication, no
+tag, no version bump, no source change, no public API change, no tier
+change.
+
+User or operator value: the release procedure is complete and
+mechanically backed — a rehearsal that publishes nothing, a contention
+soak bound to the bytes the publication uploads, and a dispatch that
+refuses a commit `main` does not contain — and a PyPI visitor reads the
+same documentation a GitHub visitor reads.
+
+Exit conditions: the procedure names the rehearsal, the
+publication-bound soak, and the dispatch gate, and each is mechanically
+backed; the 3.15 lanes resolve without prerelease resolution and the
+guard fails if the flag returns; the preflight rejects a commit `main`
+does not contain; every `eggserve-h3` requirement states the h3 crate's
+published version; the wheel's `long_description` is the repository
+README, byte for byte, and the release preflight fails on drift; every
+local gate green.
+
 ## 8. Cross-cutting requirements
 
 ### Storage and migration
@@ -679,3 +719,4 @@ changing any resolved version.
 | 340 | closed | `plans/implementation/cli-ops-observability/340-compatible-dependency-refresh.md` | `plans/closure/cli-ops-observability/340-compatible-dependency-refresh.md` | Three closures were behind (26/8/8 compatible updates). Closed in `194d5e5` with the exact set the dry runs recorded, shared identities aligned, floors and MSRV 1.89 intact, and every gate green. Recorded deviation in `3802494`: `rustls 0.23.48` deprecates the *ring* default provider, so the production sites and the fixtures that install the process default carry a scoped `#[allow(deprecated)]` and `docs/dependency-policy.md` states the rule. The four breaking upgrades stay deferred to 341; two parent-constrained transitives are recorded as not actionable. |
 | 341 | closed | `plans/implementation/cli-ops-observability/341-breaking-dependency-upgrades.md` | `plans/closure/cli-ops-observability/341-breaking-dependency-upgrades.md` | The four upgrades 325 deferred, landed as four independent commits. Three needed no source change; `rcgen 0.14` needed only `CertifiedKey::key_pair` -> `signing_key`. Both wheel families build at `0.5.2`, 885 installed-wheel tests pass, the free-threaded import stays GIL-free, the production graph stays WebSocket-free, and the tungstenite bump removed `generic-array` from the root closure. |
 | 342 | closed | `plans/implementation/cli-ops-observability/342-0-5-2-patch-line-publication.md` | `plans/closure/cli-ops-observability/342-0-5-2-patch-line-publication.md` | The first milestone to own a release, and it **published** the `0.5.2` patch line on 2026-12-09 from release baseline `9053f4b`: seven crates on crates.io (`server`/`static`/`h3`/`core 0.5.2`, `primitives`/`bin 0.2.4`, `eggnet-tls 0.2.6`) in dependency order, and the wheel `0.5.2` on PyPI with 13 files on 10 platform tags including the first Stable `cp314-cp314t` upload. Exact-SHA CI `48317096590`, Advisory scan `48317115001`, release aggregate `48320443284`, free-threaded soak `48327130770`, publish run `48351654894`, six registry-only consumer proofs, tag `v0.5.2`, GitHub Release "0.5.2 release line". Eleven readiness findings (F1–F11) plus two publication findings (F12, F13); F1–F3, F9, and F10 discharged, the rest deferred to a corrective pass. |
+| 343 | closed | `plans/implementation/cli-ops-observability/343-corrective-release-procedure-and-packaging-parity.md` | `plans/closure/cli-ops-observability/343-corrective-release-procedure-and-packaging-parity.md` | The corrective pass Milestone 342 deferred. F4, F5, F7, F8, and F11 are discharged, plus F12: the procedure names the `publish_target: none` rehearsal, the free-threaded soak bound to the publication run's aggregate, and the ancestor-of-main dispatch gate that `release.yml`'s `preflight` asserts; the CPython 3.15 prerelease workaround is removed and the guard now fails if it returns; every `eggserve-h3` requirement states the h3 crate's published `0.5.2`, with a new topology rule; the wheel's PyPI description is the GitHub README byte for byte, gated by the release preflight. No publication, no version bump. The description and the corrected h3 floor ship with the next release line. |
