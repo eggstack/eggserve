@@ -25,14 +25,18 @@ pub fn load_quic_server_config(
     use eggnet_tls::TlsError;
 
     let (certs, key) = eggnet_tls::load_identity(cert_path, key_path)?;
-    let mut tls = rustls::ServerConfig::builder_with_provider(Arc::new(
-        rustls::crypto::ring::default_provider(),
-    ))
-    .with_protocol_versions(&[&rustls::version::TLS13])
-    .map_err(|e| TlsError::InvalidCryptoProvider(e.to_string()))?
-    .with_no_client_auth()
-    .with_single_cert(certs, key)
-    .map_err(|e| TlsError::InvalidKey(e.to_string()))?;
+    // rustls 0.23.48 deprecates the *ring* default provider (no post-quantum
+    // key exchange). EggServe's production graph is *ring*-only by policy and
+    // rustls exposes no other public ring-backed constructor, so keep it; see
+    // `eggnet_tls`'s provider note and `docs/dependency-policy.md`.
+    #[allow(deprecated)]
+    let provider = rustls::crypto::ring::default_provider();
+    let mut tls = rustls::ServerConfig::builder_with_provider(Arc::new(provider))
+        .with_protocol_versions(&[&rustls::version::TLS13])
+        .map_err(|e| TlsError::InvalidCryptoProvider(e.to_string()))?
+        .with_no_client_auth()
+        .with_single_cert(certs, key)
+        .map_err(|e| TlsError::InvalidKey(e.to_string()))?;
     tls.alpn_protocols = vec![b"h3".to_vec()];
     tls.max_early_data_size = 0;
     let crypto = quinn::crypto::rustls::QuicServerConfig::try_from(Arc::new(tls))

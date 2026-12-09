@@ -73,7 +73,7 @@ async fn typed_rejection_presentation_cannot_change_status_or_framing() {
 
 #[tokio::test]
 async fn caller_owned_tls_h1_stream_uses_direct_policy_api() {
-    let _ = rustls::crypto::ring::default_provider().install_default();
+    #[allow(deprecated)] let _ = rustls::crypto::ring::default_provider().install_default();
     let certified = rcgen::generate_simple_self_signed(vec!["localhost".into()]).unwrap();
     let certificate = rustls::pki_types::CertificateDer::from(certified.cert.der().to_vec());
     let private_key =

@@ -24,6 +24,7 @@ struct TlsTestServer {
 
 async fn start_tls_server() -> TlsTestServer {
     // Install default crypto provider (only once per process)
+    #[allow(deprecated)]
     let _ = rustls::crypto::ring::default_provider().install_default();
 
     let tmp = tempfile::TempDir::new().unwrap();

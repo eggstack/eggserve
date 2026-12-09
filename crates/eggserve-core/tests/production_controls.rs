@@ -903,6 +903,7 @@ mod tls_parity {
     fn init_tls() {
         static INIT: std::sync::Once = std::sync::Once::new();
         INIT.call_once(|| {
+            #[allow(deprecated)]
             let _ = rustls::crypto::ring::default_provider().install_default();
         });
     }

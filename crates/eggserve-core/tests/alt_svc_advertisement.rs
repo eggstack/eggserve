@@ -152,6 +152,7 @@ fn adapter_value(port: u16, enabled: bool, advertise: bool, denylisted: bool) ->
 
 #[tokio::test]
 async fn compat_path_and_h3_adapter_advertise_byte_identical_values() {
+    #[allow(deprecated)]
     let _ = rustls::crypto::ring::default_provider().install_default();
     let identity_dir = TempDir::new().unwrap();
     let identity = write_identity(&identity_dir);
@@ -169,6 +170,7 @@ async fn compat_path_and_h3_adapter_advertise_byte_identical_values() {
 
 #[tokio::test]
 async fn compat_path_advertisement_decision_matrix_is_enforced_on_the_wire() {
+    #[allow(deprecated)]
     let _ = rustls::crypto::ring::default_provider().install_default();
     let identity_dir = TempDir::new().unwrap();
     let identity = write_identity(&identity_dir);
@@ -217,6 +219,7 @@ async fn compat_path_advertisement_decision_matrix_is_enforced_on_the_wire() {
 
 #[tokio::test]
 async fn application_supplied_alt_svc_never_overrides_the_runtime_advertisement() {
+    #[allow(deprecated)]
     let _ = rustls::crypto::ring::default_provider().install_default();
     let identity_dir = TempDir::new().unwrap();
     let identity = write_identity(&identity_dir);
@@ -236,6 +239,7 @@ async fn application_supplied_alt_svc_never_overrides_the_runtime_advertisement(
 
 #[tokio::test]
 async fn advertised_port_matches_the_bound_port() {
+    #[allow(deprecated)]
     let _ = rustls::crypto::ring::default_provider().install_default();
     let identity_dir = TempDir::new().unwrap();
     let identity = write_identity(&identity_dir);

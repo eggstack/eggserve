@@ -566,6 +566,7 @@ async fn h2_extended_connect_echo_uses_one_stream() {
 async fn h3_connect_echo_is_stream_scoped() {
     use bytes::{Buf, Bytes};
     use eggserve_core::server::Http3Config;
+    #[allow(deprecated)]
     let _ = rustls::crypto::ring::default_provider().install_default();
     let dir = tempfile::TempDir::new().unwrap();
     let key_pair = rcgen::KeyPair::generate().unwrap();
