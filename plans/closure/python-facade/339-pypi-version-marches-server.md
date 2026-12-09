@@ -1,5 +1,31 @@
 # Python Facade Milestone 339 — Closure Status
 
+> **Correction — Milestone 342 (2026-12-09).** This record is not rewritten.
+> Two of §6's residuals are discharged, and one of its statements is
+> superseded.
+>
+> 1. **The Milestone 338 residual is discharged.** Milestone 338's named
+>    condition — merged-commit remote CI — was observed and then explicitly
+>    discharged by Plan 342's WP-B: CI run `48313363393` and Advisory scan
+>    run `48313414585` are green on merged `main` `be51293`, and
+>    `plans/closure/cli-ops-observability/338-advisory-remediation-and-patch-line-release-readiness.md`
+>    carries an additive §11 discharge block. Milestone 338's live registry
+>    rows are closed; the 338 record's own Status line and §8 table still
+>    read "conditionally closed".
+> 2. **The pending-line heading was renamed.** `docs/release-process.md`
+>    now carries the heading ``### The \`0.5.2\` patch line (\`0.5.2\` / \`0.2.4\` / \`0.2.6\`, Plan 338)``
+>    instead of ``### Pending patch line (\`0.5.2\` / \`0.2.4\` / \`0.2.6\`, Plan 338)``,
+>    because Plan 342 published the line. The anchor moved from
+>    `#pending-patch-line-052--024--026-plan-338` to
+>    `#the-052-patch-line-052--024--026-plan-338`, and the in-document link
+>    was updated with it. The heading's three numbers are unchanged, so §6's
+>    rationale still holds; only the heading's word and the anchor moved.
+> 3. **§5's "Publication remains manual and unperformed" is historical.** It
+>    describes Milestone 339's own scope. The publication was performed
+>    afterwards by Milestone 342 on 2026-12-09 — the `0.5.2` wheel is on
+>    PyPI with 13 files on 10 platform tags, and the annotated tag `v0.5.2`
+>    points at the release baseline `9053f4b`.
+
 Status: closed
 
 Source implementation plan:
