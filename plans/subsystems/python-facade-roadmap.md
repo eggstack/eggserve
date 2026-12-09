@@ -1,6 +1,6 @@
 # Python Facade Roadmap
 
-Status: active (311, 322, 333, and 334 closed; 330 closed as the adoption record; 331–332 planned)
+Status: active (311, 322, and 331–337 closed; 330 closed as the adoption record; 339 closed)
 
 Long-term references:
 
@@ -31,8 +31,8 @@ H1 runtime — those stay in `eggserve-static` / `eggserve-server`.
 
 Checked by `scripts/check-crate-topology.py` (core usage in the Python crate
 is restricted to the documented blocker files) and
-`scripts/check-python-release-metadata.py` (three-way wheel version
-agreement).
+`scripts/check-python-release-metadata.py` (wheel version equals
+`eggserve-server`'s `[package] version`).
 
 ## 2. Work classification
 
@@ -46,8 +46,10 @@ agreement).
   `eprintln!` in bridge code.
 - The shipped `.pyi` stubs must describe the runtime that is actually
   built; `py.typed` stays present.
-- The wheel version agrees across workspace `Cargo.toml`, the Python crate
-  `Cargo.toml`, and `pyproject.toml`.
+- The wheel version equals `eggserve-server`'s `[package] version`; the
+  Python crate `Cargo.toml` and `pyproject.toml` restate it. The root
+  `[workspace.package] version` is the `eggnet-tls` leaf line, not a packaging
+  surface.
 - Python builds remain HTTP/1.1-only unless a separately scoped plan says
   otherwise; `http2` is not enabled in compatibility builds.
 - TLS stays single-identity on the CLI and `HTTPSServer` surfaces.
@@ -575,3 +577,4 @@ behavior.
 | 335 | closed | `plans/implementation/python-facade/335-free-threaded-post-publish-release-lane.md` | `plans/closure/python-facade/335-free-threaded-post-publish-release-lane.md` | Post-publish `3.14t` lane with the GIL-free assertion; metadata gate requires the declared wheel family. Closed in `8b21615`: three independent native `3.14t` post-publish entries with a `-X gil=0 -W error::RuntimeWarning` assertion, and `wheel_family_errors` in the metadata gate. All release-lane gates and self-tests pass; release run 47647145724 (`publish_target: none`) built all three free-threaded wheels green. No product/tier change. |
 | 336 | closed | `plans/implementation/python-facade/336-free-threaded-record-and-tier-consistency.md` | `plans/closure/python-facade/336-free-threaded-record-and-tier-consistency.md` | Correction blocks for closures 333 §11 and 334 §7; reconcile `861`/`864` with a recorded recount or mark it unresolved; live-count sweep. Closed: the correction blocks are purely additive, and the recount settles the count — `Ran 864 tests` on both lanes at the correction commit `d626984` (closure 330's merged number confirmed) and `Ran 885 tests` on both lanes at the final implementation commit `15773ea`; the `+3` from closure 333's branch count `861` is exactly three `TestConfigValidation` methods added by Plan 320. |
 | 337 | closed | `plans/implementation/python-facade/337-residual-free-threading-robustness.md` | `plans/closure/python-facade/337-residual-free-threading-robustness.md` | `ServerProcess` races, closed-loop permit leak, user-iterable contract, tunnel `recv` flag, poisoned restore, `Response.body()` clones, `extensions_map`/Threading docs. Closed in `15773ea`: a locked `ServerProcess` with one child, an idempotent stop, and a cached exit status; a permit transferred only once the streaming producer exists; a `Tunnel.recv` drop guard; the documented file-clone offset rule; and `extensions_map` snapshotted at configuration. 885 tests OK on both wheel families against the commit's own wheels. |
+| 339 | closed | `plans/implementation/python-facade/339-pypi-version-marches-server.md` | `plans/closure/python-facade/339-pypi-version-marches-server.md` | The wheel version is anchored to the root `[workspace.package] version`, which only `eggnet-tls` inherits, so PyPI marched `0.2.x` instead of the product. Makes `eggserve-server`'s `[package] version` the single wheel authority, moves the wheel `0.2.6` → `0.5.2`, and replaces the workflow's root-manifest grep with the gate's `--print-version`. No published artifact is renumbered and no leaf crate version changes. |

@@ -1,6 +1,6 @@
 [package]
 name = "eggserve-python"
-version = "0.2.6"
+version = "0.5.2"
 edition = "2021"
 license = "MIT"
 description = "Python native bindings for eggserve hardened primitives"
@@ -24,7 +24,10 @@ strip = "symbols"
 
 [dependencies]
 # Explicit versions alongside paths so cargo-deny wildcards=deny passes
-# (Plan 218); versions track the workspace package version.
+# (Plan 218); each requirement tracks its own crate's version. The leaves
+# (`eggserve-primitives`/`eggserve-bin`, `eggnet-tls`) version independently of
+# the product line, and this package's own version marches `eggserve-server`
+# (Plan 339) because that is the version PyPI publishes.
 # Plan 221: the PyO3 bridge names the canonical leaf crates directly for
 # neutral policy/primitives (policy, request/response/body/lifecycle),
 # the generic runtime (ops, response policy, service, shared limits), the

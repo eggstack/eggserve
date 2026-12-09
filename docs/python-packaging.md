@@ -9,8 +9,8 @@ server executable.
 
 ```
 crates/eggserve-python/
-├── Cargo.toml              # depends on eggserve-core + pyo3 (version + [profile.dist] mirror workspace)
-├── pyproject.toml          # maturin build backend (version mirrors workspace)
+├── Cargo.toml              # depends on eggserve-core + pyo3 (version mirrors eggserve-server; [profile.dist] mirrors workspace)
+├── pyproject.toml          # maturin build backend (version mirrors eggserve-server)
 ├── src/lib.rs              # PyO3 native module (_native)
 ├── python/eggserve/
 │   ├── __init__.py         # exports version, six facade classes, serve_directory (re-export)
@@ -143,24 +143,39 @@ an already-built wheel so the same bytes install across interpreter lanes.
 
 ## Versioning
 
-The release version must be identical across three packaging surfaces:
+The PyPI version is `eggserve-server`'s version. Its
+`crates/eggserve-server/Cargo.toml` `[package] version` is the single
+wheel-version authority (Plan 339), so one number names the product line on
+crates.io and PyPI:
 
-1. `Cargo.toml` (`version = "X.Y.Z"`) — workspace and Python crate
-2. `pyproject.toml` (`version = "X.Y.Z"`) — Python distribution metadata
-3. `python/eggserve/__init__.py` — derives from installed distribution
+1. `crates/eggserve-server/Cargo.toml` (`version = "X.Y.Z"`) — the authority
+2. `crates/eggserve-python/Cargo.toml` (`version = "X.Y.Z"`) — the extension crate
+3. `pyproject.toml` (`version = "X.Y.Z"`) — Python distribution metadata
+4. `python/eggserve/__init__.py` — derives from installed distribution
    metadata via `importlib.metadata.version("eggserve")`, so it cannot drift
-   independently after installation
+   independently after installation; its only literal is the `"0.0.0"`
+   import-time fallback for an absent distribution
+
+The root `[workspace.package] version` is **not** a packaging surface: only
+`eggnet-tls` inherits it, so it carries the TLS leaf's line.
+`eggserve-primitives`, `eggserve-bin`, and `eggnet-tls` version independently by
+design; the wheel follows the product crate, never the workspace table. Before
+Plan 339 the gate compared against that table, which pinned the wheel to the
+TLS substrate.
 
 The excluded Maturin crate also mirrors the workspace `[profile.dist]`
 (`inherits`, `opt-level`, `lto`, `codegen-units`, `strip`); the two profiles
 must remain exactly equal.
 
-A preflight check script (`scripts/check-python-release-metadata.py`) validates
-that all version surfaces agree and that the distribution profiles match
-before any release build begins. This script uses only the Python standard
-library and runs as the first step of the release workflow; it also runs in
-routine CI and at the top of `scripts/test-python-wheel.sh` so drift fails
-before expensive wheel builds.
+A preflight check script (`scripts/check-python-release-metadata.py`) requires
+the Python crate and `pyproject.toml` to equal `eggserve-server`'s version,
+rejects a hard-coded `__version__` in the façade, and validates the
+distribution profiles. Its `--print-version` prints that authority, which is
+how the release workflow records the expected version, so the gate and the
+workflow cannot disagree. The script uses only the Python standard library and
+runs as the first step of the release workflow; it also runs in routine CI and
+at the top of `scripts/test-python-wheel.sh` so drift fails before expensive
+wheel builds.
 
 ## Entry points
 

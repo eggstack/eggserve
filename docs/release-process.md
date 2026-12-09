@@ -139,7 +139,7 @@ prepared but **not published**:
 | `eggserve-server`, `eggserve-static`, `eggserve-h3`, `eggserve-core` | `0.5.2` | `0.5.0` (`eggserve-static 0.5.1`) |
 | `eggserve-primitives`, `eggserve-bin` | `0.2.4` | `0.2.3` |
 | `eggnet-tls` | `0.2.6` | `0.2.0` |
-| wheel `eggserve` | `0.2.6` | `0.2.5` (ten `cp311-abi3` wheels) |
+| wheel `eggserve` | `0.5.2` | `0.2.5` (ten `cp311-abi3` wheels) |
 
 Two facts earlier records got wrong, recorded honestly here:
 
@@ -150,7 +150,13 @@ Two facts earlier records got wrong, recorded honestly here:
   it **first** — otherwise `cargo publish` rejects the dependents rather than
   letting a consumer silently resolve the pre-fix crate.
 - The Stable `cp314-cp314t` family is built and qualified but absent from
-  the PyPI `0.2.5` set; the `0.2.6` wheel publication carries it.
+  the PyPI `0.2.5` set; the `0.5.2` wheel publication carries it.
+- The wheel version marches `eggserve-server` (Plan 339): the metadata gate
+  reads that crate's `[package] version` and the workflow takes its expected
+  version from `--print-version`. Nothing was ever published at `0.2.6`, so no
+  published artifact is renumbered — the next PyPI publication moves
+  `0.2.5` → `0.5.2`. The root `[workspace.package] version` (`0.2.6`, the
+  `eggnet-tls` leaf line) is not a packaging surface.
 
 #### crates.io publication order (manual maintainer action)
 
@@ -194,11 +200,13 @@ Tag and release only after both registries report the new versions. The tag is
 The workflow runs a preflight job before any platform builds:
 
 - Checks out the exact selected ref and records the commit SHA.
-- Runs `scripts/check-python-release-metadata.py` to verify version
-  agreement across workspace `Cargo.toml`, Python crate `Cargo.toml`,
-  `pyproject.toml`, and `__init__.py` (which derives from
-  `importlib.metadata.version("eggserve")`), plus exact `[profile.dist]`
-  equivalence between the workspace and the excluded Maturin crate.
+- Runs `scripts/check-python-release-metadata.py` to verify that the Python
+  crate `Cargo.toml` and `pyproject.toml` both equal `eggserve-server`'s
+  `[package] version` (the wheel-version authority, Plan 339), that
+  `__init__.py` derives `__version__` from
+  `importlib.metadata.version("eggserve")` rather than hard-coding it, and that
+  `[profile.dist]` is exactly equivalent between the workspace and the
+  excluded Maturin crate.
 - Validates `abi3-py311`, `requires-python >=3.11` with advertised 3.11–3.15
   classifiers, the declared `cp311` + `cp314t` families, the free-threading
   Stable classifier, and matrix-owned interpreters for both families.
@@ -207,7 +215,9 @@ The workflow runs a preflight job before any platform builds:
   emits the build matrix from `release/wheel-matrix.toml`, so the workflow
   carries no second platform list.
 - Exposes the expected package version as a job output for downstream matrix
-  jobs.
+  jobs, taking it from
+  `python3 scripts/check-python-release-metadata.py --print-version` so the
+  workflow never re-derives the version from a manifest.
 
 A metadata mismatch prevents all platform builds.
 

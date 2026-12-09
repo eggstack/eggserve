@@ -69,7 +69,8 @@ corrective `0.5.0` line that carries the post-0.4.0 fix batch
 `plans/implementation/direct-h1-runtime/305-corrective-040x-publication.md`.
 Current tree: `eggserve-server`/`eggserve-static`/
 `eggserve-h3`/`eggserve-core` at `0.5.2`, `eggserve-primitives` at `0.2.4`,
-`eggserve-bin` at `0.2.4`, `eggserve-python` wheel at `0.2.6` — the pending
+`eggserve-bin` at `0.2.4`, `eggserve-python` wheel at `0.5.2` (the wheel
+version marches `eggserve-server`) — the pending
 patch line (Plans 288–291 extend only the direct H1 boundary; 296 WP-A tower
 edge and 299 F3 trailer repair ride the 0.4.0 minor; 305 published the
 corrective 0.5.0 line, which remains the most recent published Rust line

@@ -263,6 +263,23 @@ def check_workflow(text: str) -> list[str]:
             "twine rejects non-distribution files)"
         )
 
+    # --- Plan 339: the product crate owns the wheel version ---
+    # The release version must come from the metadata gate, which reads
+    # eggserve-server's [package] version. The root [workspace.package]
+    # version is the eggnet-tls leaf line and must never be the workflow's
+    # version source, or the wheel silently marches the TLS substrate.
+    if "check-python-release-metadata.py --print-version" not in text:
+        errors.append(
+            "workflow must take the release version from "
+            "`scripts/check-python-release-metadata.py --print-version` "
+            "(eggserve-server owns the wheel version; Plan 339)"
+        )
+    if re.search(r"grep\s+'?\^version", text):
+        errors.append(
+            "workflow must not grep a manifest for the release version; the "
+            "root Cargo.toml carries the eggnet-tls leaf line (Plan 339)"
+        )
+
     return errors
 
 
@@ -375,6 +392,24 @@ def cmd_self_test() -> int:
         False,
         "free-threaded import assertion",
     )
+    check(
+        "version step not taken from the gate fails",
+        real.replace(
+            "python3 scripts/check-python-release-metadata.py --print-version",
+            "python3 scripts/wheel-matrix.py validate",
+        ),
+        False,
+        "eggserve-server owns the wheel version",
+    )
+    check(
+        "root-manifest version grep fails",
+        real.replace(
+            'run: echo "version=$(python3 scripts/check-python-release-metadata.py --print-version)"',
+            "run: echo \"version=$(grep '^version' Cargo.toml)\"",
+        ),
+        False,
+        "must not grep a manifest",
+    )
     return 1 if failures else 0
 
 
@@ -405,6 +440,7 @@ def main(argv: list[str] | None = None) -> int:
     print('  MACOSX_DEPLOYMENT_TARGET "11.0" pinned')
     print("  evidence MANIFEST excluded from twine upload set")
     print("  matrix-owned interpreter/setup-python + free-threaded GIL gate")
+    print("  release version taken from the metadata gate (Plan 339)")
     return 0
 
 
