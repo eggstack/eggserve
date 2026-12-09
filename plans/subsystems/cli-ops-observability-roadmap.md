@@ -1,6 +1,6 @@
 # CLI, Ops, and Observability Roadmap
 
-Status: active (312–319, 320, 323, 325, and 326 closed; 338 conditionally closed; 340 and 341 closed; 342 conditionally closed)
+Status: active (312–319, 320, 323, 325, and 326 closed; 338, 340, 341, and 342 closed)
 
 Long-term references:
 
@@ -555,8 +555,10 @@ a publication milestone would blur the procedure under review, and
 own plan.
 
 User or operator value: the first PyPI upload that carries the Stable
-`cp314-cp314t` family, published from evidence that describes the bytes
-actually shipped rather than an earlier build.
+`cp314-cp314t` family, with the post-publish evidence bound to the
+published artifact set rather than to an earlier build. The one binding
+limit that remained — the contention soak names the rehearsal aggregate's
+archive bytes rather than the published ones — is recorded as F12.
 
 Exit conditions: a release aggregate for the current baseline
 (`publish_target: none`); merged-commit CI green plus a green Advisory
@@ -566,22 +568,32 @@ published versions; exact-SHA hosted CI; registry-only consumer proof;
 and the post-publication smoke lanes, including the three free-threaded
 GIL-free assertions.
 
-Conditionally closed (2026-12-09): the readiness review is executed and
-every local release gate is green at `ea66793` — the metadata gate, the
-wheel-matrix authority, the release-wheel-set validator, the
-release-workflow structure guard and its mutation self-test, the topology
-gate, the advisory floor guard, the two-lockfile supply-chain audit, and
-the layered package dry-run. Both registries were re-read live: crates.io
-carries `eggnet-tls 0.2.0` only, and PyPI `eggserve 0.2.5` holds ten
-`cp311-abi3` wheels and no `cp314t` file. The publication order was
-re-derived from the manifests and matches the documented order. Eleven
-findings are recorded (F1–F11): F1 — no milestone owned the publication —
-is remediated by this registration; F2 (the successful release dry-run
-predates Milestones 340/341, so its artifact set is stale) and F3
-(Milestone 338's named condition is undischarged) block the publication;
-F9 (the changelog omits Milestones 340/341) gates it; F4, F5, F7, F8,
-F10, and F11 are procedure-text or hygiene items for a corrective pass.
-Nothing was published, tagged, or dispatched. Closure:
+Closed (2026-12-09): the `0.5.2` patch line is **published** from the
+release baseline `9053f4b` (merge of PR #15). Seven crates are on
+crates.io — `eggnet-tls 0.2.6`, `primitives 0.2.4`,
+`server`/`static`/`h3`/`core 0.5.2`, `bin 0.2.4` — published in
+dependency order with registry visibility confirmed between steps; the
+`eggserve 0.5.2` wheel is on PyPI with 13 files on 10 platform tags, the
+first PyPI upload of the Stable `cp314-cp314t` family. Exact-SHA CI
+`48317096590` and Advisory scan `48317115001` are green on that SHA;
+release aggregate `48320443284` and free-threaded soak `48327130770` are
+green; publish run `48351654894` uploaded the wheel after the protected
+`pypi` environment approval, with all 13 of its post-publish smoke lanes
+green including all three free-threaded GIL-free assertions; six
+registry-only consumer proofs are green; the annotated tag `v0.5.2` and
+the GitHub Release "0.5.2 release line" exist.
+
+The readiness review produced eleven findings (F1–F11) and the publication
+two more (F12, F13). F1 is remediated by the registration; F2, F3, F9, and
+F10 are discharged by the publication. F4, F5, F7, F8, and F11 remain
+procedure-text or hygiene items for a corrective pass. F12 (Medium)
+records that the contention evidence binds to the rehearsal aggregate
+rather than the published archive bytes, because the wheel build is not
+byte-reproducible; F13 (Low) records the macOS arm64 post-publish smoke
+lane's hosted-runner capacity problem — it was cancelled on attempts 1, 2,
+and 3 and succeeded on attempt 4, so it is discharged. Only F12 remains
+open among the publication findings, and it does not block the published
+line. Closure:
 `plans/closure/cli-ops-observability/342-0-5-2-patch-line-publication.md`.
 
 ## 8. Cross-cutting requirements
@@ -666,4 +678,4 @@ changing any resolved version.
 | 338 | closed | `plans/implementation/cli-ops-observability/338-advisory-remediation-and-patch-line-release-readiness.md` | `plans/closure/cli-ops-observability/338-advisory-remediation-and-patch-line-release-readiness.md` | `serde_json 1.0.154` advisories (RUSTSEC-2026-0659/-0649/-0650) fail the supply-chain job and the daily Advisory scan; `pin-project-lite 0.2.17` is yanked. The readiness review also found `eggnet-tls 0.2.5` unpublished (crates.io has `0.2.0`) and no `cp314t` wheel on PyPI. Release-ready only; no publish. **Condition discharged** (Plan 342, 2026-12-09): CI run `48313363393` green on merged `main` `be51293` and Advisory scan run `48313414585` green on the same SHA. |
 | 340 | closed | `plans/implementation/cli-ops-observability/340-compatible-dependency-refresh.md` | `plans/closure/cli-ops-observability/340-compatible-dependency-refresh.md` | Three closures were behind (26/8/8 compatible updates). Closed in `194d5e5` with the exact set the dry runs recorded, shared identities aligned, floors and MSRV 1.89 intact, and every gate green. Recorded deviation in `3802494`: `rustls 0.23.48` deprecates the *ring* default provider, so the production sites and the fixtures that install the process default carry a scoped `#[allow(deprecated)]` and `docs/dependency-policy.md` states the rule. The four breaking upgrades stay deferred to 341; two parent-constrained transitives are recorded as not actionable. |
 | 341 | closed | `plans/implementation/cli-ops-observability/341-breaking-dependency-upgrades.md` | `plans/closure/cli-ops-observability/341-breaking-dependency-upgrades.md` | The four upgrades 325 deferred, landed as four independent commits. Three needed no source change; `rcgen 0.14` needed only `CertifiedKey::key_pair` -> `signing_key`. Both wheel families build at `0.5.2`, 885 installed-wheel tests pass, the free-threaded import stays GIL-free, the production graph stays WebSocket-free, and the tungstenite bump removed `generic-array` from the root closure. |
-| 342 | conditionally closed | `plans/implementation/cli-ops-observability/342-0-5-2-patch-line-publication.md` | `plans/closure/cli-ops-observability/342-0-5-2-patch-line-publication.md` | The first milestone to own a release: it publishes the `0.5.2` patch line (`server`/`static`/`h3`/`core 0.5.2`, `primitives`/`bin 0.2.4`, `eggnet-tls 0.2.6`, wheel `0.5.2`). The readiness review is executed at `ea66793` and every local release gate is green; both registries were re-read live (`eggnet-tls 0.2.0` only on crates.io; PyPI `0.2.5` with ten `cp311-abi3` wheels and no `cp314t`), and the publication order was re-derived from the manifests. Eleven findings (F1–F11) are recorded. Nothing was published, tagged, or dispatched: F2 (the release dry-run predates Milestones 340/341) and F3 (Milestone 338's named condition is undischarged) block the publication, F9 (the changelog omits 340/341) gates it, and F1 is remediated by the registration. |
+| 342 | closed | `plans/implementation/cli-ops-observability/342-0-5-2-patch-line-publication.md` | `plans/closure/cli-ops-observability/342-0-5-2-patch-line-publication.md` | The first milestone to own a release, and it **published** the `0.5.2` patch line on 2026-12-09 from release baseline `9053f4b`: seven crates on crates.io (`server`/`static`/`h3`/`core 0.5.2`, `primitives`/`bin 0.2.4`, `eggnet-tls 0.2.6`) in dependency order, and the wheel `0.5.2` on PyPI with 13 files on 10 platform tags including the first Stable `cp314-cp314t` upload. Exact-SHA CI `48317096590`, Advisory scan `48317115001`, release aggregate `48320443284`, free-threaded soak `48327130770`, publish run `48351654894`, six registry-only consumer proofs, tag `v0.5.2`, GitHub Release "0.5.2 release line". Eleven readiness findings (F1–F11) plus two publication findings (F12, F13); F1–F3, F9, and F10 discharged, the rest deferred to a corrective pass. |

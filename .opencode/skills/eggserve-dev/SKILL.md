@@ -168,17 +168,16 @@ corrective `0.5.0` line (`server`/`static`/
 carries the post-0.4.0 fix batch; 306-308 consolidate the runtime error
 authority, the connection-overlap ledger, and the compatibility config
 projection; 302 sweeps skill/agent-guide/docs/architecture version drift.
-Report the direct **registry** path as available at the 0.5.0-line versions
-(`server 0.5.0` + `primitives 0.2.3`); the compatibility path is
-`eggserve-core 0.5.0`, the CLI is `eggserve-bin 0.2.3`, and the wheel is
-`eggserve 0.2.5`. The tree is prepared at the pending `0.5.2` patch line
-(`server`/`static`/`h3`/`core 0.5.2`, `primitives`/`bin 0.2.4`,
-`eggnet-tls 0.2.6`, wheel `0.5.2`, Plans 338 and 339) and that line is **not
-published**. Two release-state facts are easy to get wrong: `eggnet-tls` has
-never been published past `0.2.0` (so the dependents require `0.2.6` and a
-publication must upload it first), and PyPI `eggserve 0.2.5` carries only the
-ten `cp311-abi3` wheels — the Stable `cp314-cp314t` family ships with the
-next wheel publication.
+Report the direct **registry** path as available at the 0.5.2-line versions
+(`server 0.5.2` + `primitives 0.2.4`); the compatibility path is
+`eggserve-core 0.5.2`, the CLI is `eggserve-bin 0.2.4`, and the wheel is
+`eggserve 0.5.2`. That line is **published** (Plan 342, 2026-12-09).
+Two release-state facts are easy to get wrong: `eggnet-tls` was published at
+`0.2.0` until this release (it is now `0.2.6`, and the dependents require
+`0.2.6`, so a publication must upload it first), and the published PyPI
+`eggserve 0.5.2` set carries ten `cp311-abi3` wheels **and** the three Stable
+`cp314-cp314t` free-threaded wheels — the previous `0.2.5` set carried only
+the `cp311-abi3` family.
 
 Plan 212 extracts the reusable server-side TLS identity, SNI, WebPKI
 client-auth, trust/CRL, and reload substrate into the neutral `eggnet-tls`

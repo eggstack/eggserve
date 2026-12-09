@@ -1,12 +1,17 @@
 # Changelog
 
-## Unreleased — pending `0.5.2` patch line (Plans 320–341)
+## 0.5.2 — published 2026-12-09 (Plans 320–341)
 
-Nothing in this section is published. On 2026-12-08 the maintainer selected
-the patch line and the tree was prepared at `server`/`static`/`h3`/`core
-0.5.2`, `primitives`/`bin 0.2.4`, `eggnet-tls 0.2.6`, and wheel `0.5.2`; the
-most recently published line remains the corrective `0.5.0` set plus
-`eggserve-static 0.5.1` and wheel `0.2.5`.
+Published on 2026-12-09 by Plan 342. The Rust line is `server`/`static`/`h3`/
+`core 0.5.2`, `primitives`/`bin 0.2.4`, `eggnet-tls 0.2.6`; the wheel is
+`0.5.2` with 13 files on 10 platform tags — ten `cp311-abi3` wheels and the
+three `cp314-cp314t` free-threaded wheels, which the previous PyPI set
+(`0.2.5`, ten `cp311-abi3` wheels) did not carry. It supersedes the
+corrective `0.5.0` set plus `eggserve-static 0.5.1` and wheel `0.2.5`,
+which remain resolvable.
+
+This is a **patch** line: the stable `eggserve-core::primitives` surface, the
+capability set, the feature gates, and the support tiers are unchanged.
 
 - **PyPI version marches `eggserve-server` (Plan 339).** The wheel version is
   now `eggserve-server`'s `[package] version` (`0.5.2`) instead of the root

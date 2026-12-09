@@ -112,12 +112,16 @@ The release metadata remains synchronized. Rust crates are published in
 dependency order only after routine CI and the local layered package gate pass.
 Crates.io publication is a manual maintainer action and must be confirmed
 before claiming downstream registry consumers are unblocked. The current leaf
-line is the corrective `0.5.x` Rust line (`eggserve-primitives 0.2.3`;
+line is the `0.5.x` Rust line (`eggnet-tls 0.2.6`;
+`eggserve-primitives 0.2.4`;
+`eggserve-server`/`eggserve-static`/`eggserve-h3`/`eggserve-core 0.5.2`;
+`eggserve-bin 0.2.4`; wheel `eggserve 0.5.2`; Plan 342), published
+2026-12-09 from tag `v0.5.2`; never roll back to `0.1.x`. The previous
+corrective line (`eggserve-primitives 0.2.3`;
 `eggserve-server`/`eggserve-static`/`eggserve-h3`/`eggserve-core 0.5.0`;
-`eggserve-bin 0.2.3`; wheel `eggserve 0.2.5`; Plan 305), published
-2026-10-22 from tag `v0.5.0`; never roll back to `0.1.x`. The tree has since
-advanced to the pending `0.5.2` patch line; see
-[Pending patch line](#pending-patch-line-052--024--026-plan-338).
+`eggserve-bin 0.2.3`; wheel `eggserve 0.2.5`; Plan 305) was published
+2026-10-22 from tag `v0.5.0`; see
+[The `0.5.2` patch line](#the-052-patch-line-052--024--026-plan-338).
 
 The `0.4.0` line (`eggserve-primitives 0.2.2`;
 `eggserve-server`/`eggserve-static`/`eggserve-h3`/`eggserve-core 0.4.0`;
@@ -129,12 +133,12 @@ requirement must be widened to `"0.5"`. Exact checksums, the exact-SHA CI
 run, and the registry-only consumer proof for the corrective line are
 recorded in `plans/closure/direct-h1-runtime/305-corrective-040x-publication.md`.
 
-### Pending patch line (`0.5.2` / `0.2.4` / `0.2.6`, Plan 338)
+### The `0.5.2` patch line (`0.5.2` / `0.2.4` / `0.2.6`, Plan 338)
 
-The maintainer selected the next patch line on 2026-12-08. The tree is
-prepared but **not published**:
+The maintainer selected this patch line on 2026-12-08 and Plan 342 published
+it on 2026-12-09. The line is **published**:
 
-| Artifact | Pending | Most recently published |
+| Artifact | Published | Previous |
 |---|---|---|
 | `eggserve-server`, `eggserve-static`, `eggserve-h3`, `eggserve-core` | `0.5.2` | `0.5.0` (`eggserve-static 0.5.1`) |
 | `eggserve-primitives`, `eggserve-bin` | `0.2.4` | `0.2.3` |
@@ -143,18 +147,20 @@ prepared but **not published**:
 
 Two facts earlier records got wrong, recorded honestly here:
 
-- `eggnet-tls` has **never** been published past `0.2.0`, although the
-  workspace has carried `0.2.5` since `v0.4.0`. The published `0.2.0`
-  predates the Milestone 324 bounded identity-PEM read, so the dependent
-  manifests now require `eggnet-tls = "0.2.6"` and a publication must upload
-  it **first** — otherwise `cargo publish` rejects the dependents rather than
-  letting a consumer silently resolve the pre-fix crate.
-- The Stable `cp314-cp314t` family is built and qualified but absent from
-  the PyPI `0.2.5` set; the `0.5.2` wheel publication carries it.
+- `eggnet-tls` was published at `0.2.0` until this release, although the
+  workspace has carried a `0.2.x` leaf line since `v0.4.0`. The published
+  `0.2.0` predates the Milestone 324 bounded identity-PEM read, so the
+  dependent manifests require `eggnet-tls = "0.2.6"` and the publication
+  had to upload it **first** — otherwise `cargo publish` rejects the
+  dependents rather than letting a consumer silently resolve the pre-fix
+  crate. It is now published at `0.2.6`.
+- The Stable `cp314-cp314t` family was absent from the PyPI `0.2.5` set; the
+  `0.5.2` wheel publication carries it — the first PyPI upload of the
+  free-threaded family.
 - The wheel version marches `eggserve-server` (Plan 339): the metadata gate
   reads that crate's `[package] version` and the workflow takes its expected
   version from `--print-version`. Nothing was ever published at `0.2.6`, so no
-  published artifact is renumbered — the next PyPI publication moves
+  published artifact is renumbered — the `0.5.2` publication moved
   `0.2.5` → `0.5.2`. The root `[workspace.package] version` (`0.2.6`, the
   `eggnet-tls` leaf line) is not a packaging surface.
 
