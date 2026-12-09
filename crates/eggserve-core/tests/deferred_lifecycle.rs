@@ -663,6 +663,7 @@ async fn tls_deferred_fixed_length_parity() {
     use tokio::io::{AsyncReadExt, AsyncWriteExt};
     static INIT: std::sync::Once = std::sync::Once::new();
     INIT.call_once(|| {
+        #[allow(deprecated)]
         let _ = rustls::crypto::ring::default_provider().install_default();
     });
     let key_pair = rcgen::KeyPair::generate().unwrap();

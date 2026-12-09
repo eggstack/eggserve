@@ -173,7 +173,7 @@ Report the direct **registry** path as available at the 0.5.0-line versions
 `eggserve-core 0.5.0`, the CLI is `eggserve-bin 0.2.3`, and the wheel is
 `eggserve 0.2.5`. The tree is prepared at the pending `0.5.2` patch line
 (`server`/`static`/`h3`/`core 0.5.2`, `primitives`/`bin 0.2.4`,
-`eggnet-tls 0.2.6`, wheel `0.2.6`, Plan 338) and that line is **not
+`eggnet-tls 0.2.6`, wheel `0.5.2`, Plans 338 and 339) and that line is **not
 published**. Two release-state facts are easy to get wrong: `eggnet-tls` has
 never been published past `0.2.0` (so the dependents require `0.2.6` and a
 publication must upload it first), and PyPI `eggserve 0.2.5` carries only the
@@ -201,7 +201,7 @@ Seven workspace crates plus one excluded Python packaging crate:
 - `crates/eggserve-h3/` — experimental H3/QUIC transport adapter (Plan 220 authority)
 - `crates/eggserve-core/` — compatibility and composition umbrella preserving the mature API (facades, adapters, documented orchestration; Plan 225 closure)
 - `crates/eggserve-bin/` — binary: CLI, accept loop, signal handling (Plan 221: neutral paths on leaf crates; extended orchestration compatibility-owned under Plan 225)
-- `crates/eggserve-python/` — Python wheel packaging (maturin + PyO3 0.29.2, Plan 221: neutral bridge on leaf crates + confirmed-used `eggserve_bin::run_cli`; excluded from workspace; packages the native extension and extension-backed CLI, with no separate bundled executable)
+- `crates/eggserve-python/` — Python wheel packaging (maturin + PyO3 0.30.1, Plan 221: neutral bridge on leaf crates + confirmed-used `eggserve_bin::run_cli`; excluded from workspace; packages the native extension and extension-backed CLI, with no separate bundled executable)
 
 Other directories: `architecture/` (deep-dive docs), `docs/` (reference docs),
 `plans/` (planning hierarchy: `README.md` + `registry.md` + `000`–`003` canonical docs +

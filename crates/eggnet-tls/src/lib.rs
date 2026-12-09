@@ -294,6 +294,14 @@ pub fn parse_crls_pem(pem: &[u8]) -> Result<Vec<CertificateRevocationListDer<'st
 /// The provider is explicit rather than process-global: construction must not
 /// panic when a downstream dependency graph enables both `ring` and
 /// `aws-lc-rs`, and key validation must use the same provider as handshakes.
+///
+/// rustls 0.23.48 deprecates `crypto::ring::default_provider()` because the
+/// *ring* backend offers no post-quantum key exchange. EggServe's production
+/// graph is *ring*-only by policy (`deny.toml` bans `openssl-sys` and keeps
+/// `aws-lc-rs` dev-only through `rcgen`), and rustls exposes no other public
+/// constructor for a *ring*-backed provider, so this call stays until the
+/// provider policy itself changes (recorded in `docs/dependency-policy.md`).
+#[allow(deprecated)]
 fn crypto_provider() -> Arc<rustls::crypto::CryptoProvider> {
     Arc::new(rustls::crypto::ring::default_provider())
 }

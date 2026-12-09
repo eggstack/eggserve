@@ -85,6 +85,7 @@ where
 
 #[tokio::test]
 async fn http3_binds_udp_to_the_tcp_port_and_shuts_down_together() {
+    #[allow(deprecated)]
     let _ = rustls::crypto::ring::default_provider().install_default();
     let identity_dir = TempDir::new().unwrap();
     let (cert_path, key_path, _) = write_identity(&identity_dir);
@@ -140,6 +141,7 @@ async fn http3_requires_a_quic_identity_before_startup() {
 
 #[tokio::test]
 async fn h3_reject_presence_probe_is_bounded_and_stream_scoped() {
+    #[allow(deprecated)]
     let _ = rustls::crypto::ring::default_provider().install_default();
     let identity_dir = TempDir::new().unwrap();
     let (cert_path, key_path, certificate) = write_identity(&identity_dir);
@@ -243,6 +245,7 @@ async fn h3_reject_presence_probe_is_bounded_and_stream_scoped() {
 
 #[tokio::test]
 async fn h3_presence_probe_timeout_does_not_invoke_service() {
+    #[allow(deprecated)]
     let _ = rustls::crypto::ring::default_provider().install_default();
     let identity_dir = TempDir::new().unwrap();
     let (cert_path, key_path, certificate) = write_identity(&identity_dir);
@@ -307,6 +310,7 @@ async fn h3_presence_probe_timeout_does_not_invoke_service() {
 
 #[tokio::test]
 async fn h3_peer_close_wakes_detached_request_lifecycle() {
+    #[allow(deprecated)]
     let _ = rustls::crypto::ring::default_provider().install_default();
     let identity_dir = TempDir::new().unwrap();
     let (cert_path, key_path, certificate) = write_identity(&identity_dir);
@@ -378,6 +382,7 @@ async fn h3_peer_close_wakes_detached_request_lifecycle() {
 
 #[tokio::test]
 async fn h3_normal_completion_does_not_cancel_lifecycle() {
+    #[allow(deprecated)]
     let _ = rustls::crypto::ring::default_provider().install_default();
     let identity_dir = TempDir::new().unwrap();
     let (cert_path, key_path, certificate) = write_identity(&identity_dir);
@@ -444,6 +449,7 @@ async fn h3_normal_completion_does_not_cancel_lifecycle() {
 /// stream on the same connection still completes normally.
 #[tokio::test]
 async fn h3_early_head_error_is_stream_scoped_and_sibling_survives() {
+    #[allow(deprecated)]
     let _ = rustls::crypto::ring::default_provider().install_default();
     let identity_dir = TempDir::new().unwrap();
     let (cert_path, key_path, certificate) = write_identity(&identity_dir);
@@ -520,6 +526,7 @@ async fn h3_early_head_error_is_stream_scoped_and_sibling_survives() {
 /// usable for a new connection.
 #[tokio::test]
 async fn h3_complete_response_survives_immediate_peer_close() {
+    #[allow(deprecated)]
     let _ = rustls::crypto::ring::default_provider().install_default();
     let identity_dir = TempDir::new().unwrap();
     let (cert_path, key_path, certificate) = write_identity(&identity_dir);
@@ -600,6 +607,7 @@ async fn h3_complete_response_survives_immediate_peer_close() {
 
 #[tokio::test]
 async fn h3_forced_shutdown_wakes_remaining_lifecycle_waiter() {
+    #[allow(deprecated)]
     let _ = rustls::crypto::ring::default_provider().install_default();
     let identity_dir = TempDir::new().unwrap();
     let (cert_path, key_path, certificate) = write_identity(&identity_dir);
@@ -674,6 +682,7 @@ async fn h3_forced_shutdown_wakes_remaining_lifecycle_waiter() {
 /// still complete normally.
 #[tokio::test]
 async fn h3_stalled_response_producer_times_out_and_sibling_survives() {
+    #[allow(deprecated)]
     let _ = rustls::crypto::ring::default_provider().install_default();
     let identity_dir = TempDir::new().unwrap();
     let (cert_path, key_path, certificate) = write_identity(&identity_dir);
@@ -768,6 +777,7 @@ async fn h3_stalled_response_producer_times_out_and_sibling_survives() {
 /// creation. The client observes the first chunk, then the stream terminates.
 #[tokio::test]
 async fn h3_producer_stall_after_progress_times_out_from_last_progress() {
+    #[allow(deprecated)]
     let _ = rustls::crypto::ring::default_provider().install_default();
     let identity_dir = TempDir::new().unwrap();
     let (cert_path, key_path, certificate) = write_identity(&identity_dir);
@@ -845,6 +855,7 @@ async fn h3_producer_stall_after_progress_times_out_from_last_progress() {
 /// inter-chunk gap stays below it.
 #[tokio::test]
 async fn h3_slow_progressing_producer_completes_beyond_one_timeout_interval() {
+    #[allow(deprecated)]
     let _ = rustls::crypto::ring::default_provider().install_default();
     let identity_dir = TempDir::new().unwrap();
     let (cert_path, key_path, certificate) = write_identity(&identity_dir);
@@ -917,6 +928,7 @@ async fn h3_slow_progressing_producer_completes_beyond_one_timeout_interval() {
 /// original deadline succeed; empty chunks do not alter body accounting.
 #[tokio::test]
 async fn h3_empty_chunks_then_data_within_deadline_succeed() {
+    #[allow(deprecated)]
     let _ = rustls::crypto::ring::default_provider().install_default();
     let identity_dir = TempDir::new().unwrap();
     let (cert_path, key_path, certificate) = write_identity(&identity_dir);
@@ -983,6 +995,7 @@ async fn h3_empty_chunks_then_data_within_deadline_succeed() {
 /// original meaningful-progress point.
 #[tokio::test]
 async fn h3_empty_chunks_do_not_refresh_producer_deadline() {
+    #[allow(deprecated)]
     let _ = rustls::crypto::ring::default_provider().install_default();
     let identity_dir = TempDir::new().unwrap();
     let (cert_path, key_path, certificate) = write_identity(&identity_dir);
@@ -1054,6 +1067,7 @@ async fn h3_empty_chunks_do_not_refresh_producer_deadline() {
 /// error — and releases its service/file permits.
 #[tokio::test]
 async fn h3_stalled_producer_timeout_observes_write_stall_and_releases_permits() {
+    #[allow(deprecated)]
     let _ = rustls::crypto::ring::default_provider().install_default();
     let identity_dir = TempDir::new().unwrap();
     let (cert_path, key_path, certificate) = write_identity(&identity_dir);
@@ -1147,6 +1161,7 @@ async fn h3_stalled_producer_timeout_observes_write_stall_and_releases_permits()
 /// producer timeout never fires afterwards.
 #[tokio::test]
 async fn h3_stalled_producer_shutdown_race_drains_without_surviving_tasks() {
+    #[allow(deprecated)]
     let _ = rustls::crypto::ring::default_provider().install_default();
     let identity_dir = TempDir::new().unwrap();
     let (cert_path, key_path, certificate) = write_identity(&identity_dir);

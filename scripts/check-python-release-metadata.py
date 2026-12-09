@@ -25,6 +25,69 @@ FREE_THREADING_TIERS = {
 }
 EXPECTED_FREE_THREADING_TIER = 3
 
+# Plan 339: the wheel version authority is the product crate. The root
+# [workspace.package] version is eggnet-tls's leaf line — it is the only member
+# that inherits it — so it must never anchor a Python distribution, or the
+# wheel silently marches the TLS substrate instead of the product.
+PRODUCT_CRATE = "crates/eggserve-server"
+
+
+def read_product_version(repo_root: Path) -> str | None:
+    """Return eggserve-server's [package] version, or None when unreadable."""
+    manifest = repo_root / PRODUCT_CRATE / "Cargo.toml"
+    try:
+        with open(manifest, "rb") as f:
+            data = tomllib.load(f)
+    except (FileNotFoundError, tomllib.TOMLDecodeError):
+        return None
+    version = data.get("package", {}).get("version")
+    return version if isinstance(version, str) else None
+
+
+def version_alignment_errors(
+    product: str | None,
+    py_crate: str | None,
+    pyproject: str | None,
+) -> list[str]:
+    """Return wheel-version violations against the product crate version."""
+    if not product:
+        return [
+            "eggserve-server [package] version is missing; it is the wheel "
+            "version authority (Plan 339)"
+        ]
+    errors: list[str] = []
+    # Plan 226: this main line carries intentional pre-1.0 breaking changes
+    # and must never ship as another 0.1.x patch.
+    if product.startswith("0.1."):
+        errors.append(
+            f"product version {product!r} is a 0.1.x patch line; "
+            "the current main line must release as 0.2.0 or later"
+        )
+    if py_crate != product:
+        errors.append(
+            f"python crate Cargo.toml version {py_crate!r} != "
+            f"eggserve-server version {product!r}"
+        )
+    if pyproject != product:
+        errors.append(
+            f"pyproject.toml version {pyproject!r} != "
+            f"eggserve-server version {product!r}"
+        )
+    return errors
+
+
+def init_version_errors(init_literal: str | None) -> list[str]:
+    """Return violations for a hard-coded release version in the facade."""
+    # The facade derives __version__ from installed distribution metadata;
+    # "0.0.0" is its import-time fallback when the distribution is absent.
+    if init_literal is not None and init_literal != "0.0.0":
+        return [
+            "python/eggserve/__init__.py assigns __version__ = "
+            f"{init_literal!r}; it must derive from importlib.metadata with "
+            'the "0.0.0" fallback'
+        ]
+    return []
+
 
 def free_threading_classifier_errors(
     classifiers: list[str],
@@ -108,12 +171,14 @@ def main() -> int:
     if scripts.get("eggserve") != "eggserve._bin:main":
         errors.append(f"console script entry point incorrect: {scripts!r}")
 
-    # --- B2: Version sync ---
-    # Workspace version from root Cargo.toml
+    # --- B2: Version sync (Plan 339) ---
+    # The wheel version authority is eggserve-server, the product crate. The
+    # root [workspace.package] version is eggnet-tls's leaf line, so comparing
+    # against it pinned the distribution to the TLS substrate (0.2.x) instead
+    # of the product (0.5.x).
     root_cargo = repo_root / "Cargo.toml"
     with open(root_cargo, "rb") as f:
         workspace = tomllib.load(f)
-    workspace_version = workspace.get("workspace", {}).get("package", {}).get("version")
 
     # Python crate Cargo.toml version
     py_cargo = repo_root / "crates" / "eggserve-python" / "Cargo.toml"
@@ -124,38 +189,23 @@ def main() -> int:
     # pyproject.toml version
     pyproject_version = pyproject.get("project", {}).get("version")
 
-    # __init__.py version (read as fallback, should derive from metadata now)
+    # __init__.py must derive from installed metadata; a literal release
+    # version here would shadow the distribution and drift independently.
     init_path = repo_root / "crates" / "eggserve-python" / "python" / "eggserve" / "__init__.py"
     init_text = init_path.read_text()
     init_version_match = re.search(r'__version__\s*=\s*["\']([^"\']+)["\']', init_text)
 
-    versions = {
-        "workspace Cargo.toml": workspace_version,
-        "python crate Cargo.toml": py_cargo_version,
-        "pyproject.toml": pyproject_version,
-    }
-
-    # All three must agree
-    unique_versions = set(versions.values())
-    if len(unique_versions) > 1:
-        errors.append(
-            f"version mismatch across packaging surfaces: {versions}"
+    expected_version = read_product_version(repo_root)
+    errors.extend(
+        version_alignment_errors(
+            expected_version, py_cargo_version, pyproject_version
         )
-
-    expected_version = workspace_version
-    if not expected_version:
-        errors.append("workspace version is missing")
-    else:
-        # Plan 226: this main line carries intentional pre-1.0 breaking
-        # changes and must never ship as another 0.1.x patch.
-        if expected_version.startswith("0.1."):
-            errors.append(
-                f"workspace version {expected_version!r} is a 0.1.x patch line; "
-                "the current main line must release as 0.2.0 or later"
-            )
-        for label, v in versions.items():
-            if v != expected_version:
-                errors.append(f"{label} version {v!r} != expected {expected_version!r}")
+    )
+    errors.extend(
+        init_version_errors(
+            init_version_match.group(1) if init_version_match else None
+        )
+    )
 
     # --- B2b: Distribution profile sync (Plan 182 Track C) ---
     # The Maturin crate is intentionally excluded from the workspace so it
@@ -363,7 +413,10 @@ def main() -> int:
                         for line in metadata_text.splitlines():
                             if line.startswith("Version:"):
                                 wheel_version = line.split(":", 1)[1].strip()
-                                if wheel_version != expected_version:
+                                if (
+                                    expected_version is not None
+                                    and wheel_version != expected_version
+                                ):
                                     errors.append(
                                         f"{whl.name} metadata version {wheel_version!r} != {expected_version!r}"
                                     )
@@ -394,8 +447,27 @@ def main() -> int:
     return 0
 
 
+def print_version() -> int:
+    """Print the wheel version authority and nothing else (Plan 339).
+
+    The release workflow takes its package version from here instead of
+    grepping a manifest, so the gate and the workflow cannot disagree about
+    which crate owns the wheel version.
+    """
+    version = read_product_version(Path(__file__).resolve().parent.parent)
+    if not version:
+        print(
+            "cannot read eggserve-server [package] version; it is the wheel "
+            "version authority (Plan 339)",
+            file=sys.stderr,
+        )
+        return 1
+    print(version)
+    return 0
+
+
 def self_test() -> int:
-    """Exercise the classifier contract in both tier configurations."""
+    """Exercise the version-alignment and classifier contracts."""
     beta = "Programming Language :: Python :: Free Threading :: 2 - Beta"
     stable = "Programming Language :: Python :: Free Threading :: 3 - Stable"
     unstable = (
@@ -482,6 +554,55 @@ def self_test() -> int:
         repr(unrelated),
     )
 
+    # Plan 339: the wheel version authority is eggserve-server, not the root
+    # [workspace.package] version (which only eggnet-tls inherits).
+    aligned = version_alignment_errors("0.5.2", "0.5.2", "0.5.2")
+    check("version-aligned", aligned == [], repr(aligned))
+    py_drift = version_alignment_errors("0.5.2", "0.2.6", "0.5.2")
+    check(
+        "version-python-crate-drift",
+        len(py_drift) == 1 and "python crate" in py_drift[0],
+        repr(py_drift),
+    )
+    pyproject_drift = version_alignment_errors("0.5.2", "0.5.2", "0.2.6")
+    check(
+        "version-pyproject-drift",
+        len(pyproject_drift) == 1 and "pyproject.toml" in pyproject_drift[0],
+        repr(pyproject_drift),
+    )
+    missing_product = version_alignment_errors(None, "0.5.2", "0.5.2")
+    check(
+        "version-product-missing",
+        len(missing_product) == 1 and "authority" in missing_product[0],
+        repr(missing_product),
+    )
+    old_line = version_alignment_errors("0.1.9", "0.1.9", "0.1.9")
+    check(
+        "version-0-1-line-rejected",
+        len(old_line) == 1 and "0.1.x" in old_line[0],
+        repr(old_line),
+    )
+    both_drift = version_alignment_errors("0.5.2", "0.2.6", "0.2.6")
+    check(
+        "version-both-surfaces-drift",
+        len(both_drift) == 2,
+        repr(both_drift),
+    )
+    check(
+        "init-metadata-fallback-ok",
+        init_version_errors("0.0.0") == [],
+    )
+    check(
+        "init-no-literal-ok",
+        init_version_errors(None) == [],
+    )
+    hardcoded = init_version_errors("0.5.2")
+    check(
+        "init-hardcoded-release-version-rejected",
+        len(hardcoded) == 1 and "importlib.metadata" in hardcoded[0],
+        repr(hardcoded),
+    )
+
     failures = [name for name, ok, _ in results if not ok]
     for name, ok, detail in results:
         suffix = "" if ok else ": " + detail
@@ -498,4 +619,6 @@ def self_test() -> int:
 if __name__ == "__main__":
     if "--self-test" in sys.argv[1:]:
         raise SystemExit(self_test())
+    if "--print-version" in sys.argv[1:]:
+        raise SystemExit(print_version())
     raise SystemExit(main())

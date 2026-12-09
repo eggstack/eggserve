@@ -151,7 +151,7 @@ Plan 300 moved the line to `server`/`static`/`h3`/`core 0.4.0`,
 corrective line `server`/`static`/`h3`/`core 0.5.0`, `primitives 0.2.3`,
 `bin 0.2.3`, wheel `0.2.5`. Plan 338 prepares the pending patch line
 `server`/`static`/`h3`/`core 0.5.2`, `primitives`/`bin 0.2.4`,
-`eggnet-tls 0.2.6`, wheel `0.2.6` without publishing it.
+`eggnet-tls 0.2.6`, wheel `0.5.2` without publishing it.
 Existing top-level paths retain compatibility glue for Python, H2/H3, TLS,
 and legacy configuration; request/service/tunnel/canonical types are facades
 over the direct authorities — the canonical request/response vocabulary has
@@ -168,7 +168,7 @@ drift bound, not shared kernels. Static/path/filesystem types are facades over t
 table; `src/fs`, `src/path`, and `src/mime.rs` are deleted and the
 topology gate rejects their return). The current tree is the pending
 `eggserve-server`/`static`/`h3`/`core 0.5.2` / `primitives 0.2.4` /
-`bin 0.2.4` / `eggnet-tls 0.2.6` / wheel `0.2.6` patch line; the most recent
+`bin 0.2.4` / `eggnet-tls 0.2.6` / wheel `0.5.2` patch line; the most recent
 published line is `eggserve-server`/`static`/`h3`/`core 0.5.0` /
 `primitives 0.2.3` / `bin 0.2.3` / wheel `0.2.5` (Plan 305; Plan 300 published the
 superseded `0.4.0` line and Plan 226 executed the original `0.2.0`

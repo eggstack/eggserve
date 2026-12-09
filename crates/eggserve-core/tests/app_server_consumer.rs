@@ -1358,6 +1358,7 @@ async fn bridge_caller_owned_transport_parity() {
 async fn bridge_tls_transport_parity() {
     static INIT: std::sync::Once = std::sync::Once::new();
     INIT.call_once(|| {
+        #[allow(deprecated)]
         let _ = rustls::crypto::ring::default_provider().install_default();
     });
     let key_pair = rcgen::KeyPair::generate().unwrap();

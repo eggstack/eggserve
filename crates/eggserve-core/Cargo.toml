@@ -98,6 +98,6 @@ tokio-rustls = { workspace = true, default-features = true }
 # Plan 199 Track I: dev-only WebSocket interop fixture proving the generic
 # tunnel handoff is sufficient for a downstream codec. Production core has no
 # WebSocket framing/dependency; this stays in tests only.
-tokio-tungstenite = "0.26"
+tokio-tungstenite = "0.30"
 http = "1"
 tower-service = "0.3"

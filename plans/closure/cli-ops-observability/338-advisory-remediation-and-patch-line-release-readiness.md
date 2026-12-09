@@ -130,3 +130,29 @@ gate are complete and green, including the pinned-tool supply-chain run and the
 layered package dry-run. The condition is the merged-commit remote evidence
 named in §8: `supply-chain` green on the merge SHA and a green scheduled
 Advisory scan. Nothing in this milestone publishes, tags, or releases.
+
+## 10. Correction — wheel version superseded (Plan 339, 2026-12-08)
+
+This record is not rewritten. Two of its statements are superseded, and the
+correction is additive:
+
+1. **The wheel version is no longer `0.2.6`.** Every table and paragraph here
+   that records wheel `0.2.6` (§3, §4, §5, §6) states what Milestone 338
+   implemented. Milestone 339 then made the PyPI version march
+   `eggserve-server`, so the pending wheel is **`0.5.2`** and
+   `crates/eggserve-python/Cargo.toml` plus `pyproject.toml` carry it. Nothing
+   was ever published at `0.2.6`, so no published artifact is renumbered: the
+   next PyPI publication moves `0.2.5` → `0.5.2`.
+2. **The gate's version authority changed.** §5 and §6 report
+   `check-python-release-metadata.py` passing at `0.2.6`. It still passes, now
+   at `0.5.2`, because §B2 no longer reads the root
+   `[workspace.package] version` — that value is `eggnet-tls`'s leaf line, and
+   the only crate that inherits it. The gate reads `eggserve-server`'s
+   `[package] version` and exposes it through `--print-version`, which is now
+   the release workflow's single version source instead of a root-manifest
+   grep.
+
+Everything else in this record stands: the advisory remediation, the
+`eggnet-tls = "0.2.6"` floor, the leaf crate versions, the publication runbook,
+and the named condition in §8. See
+`plans/closure/python-facade/339-pypi-version-marches-server.md`.

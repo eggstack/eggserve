@@ -136,9 +136,9 @@ is declared in `pyproject.toml`.
 
 ### PyO3 Version
 
-The Python bindings use PyO3 **0.29.3** (resolved; the manifest keeps a
-`0.29.2` caret requirement) with the `extension-module` and `abi3-py311`
-features. Since PyO3 0.28, `#[pymodule]` without `gil_used` declares
+The Python bindings use PyO3 **0.30.1** (the manifest requires `0.30.1`;
+Plan 341 took the 0.29 → 0.30 upgrade) with the `extension-module` and
+`abi3-py311` features. Since PyO3 0.28, `#[pymodule]` without `gil_used` declares
 `Py_MOD_GIL_NOT_USED`; the crate now states `gil_used = false` explicitly
 for the CPython 3.14t Stable family. `abi3-py311` is ignored on a free-threaded
 interpreter, where PyO3 builds version-specifically. The excluded Python

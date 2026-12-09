@@ -8,7 +8,7 @@ primitives and subprocess lifecycle helpers are kept in separate namespaces.
 The wheel includes an `eggserve` console script backed by the native extension
 (no separate bundled binary).
 
-The extension currently uses PyO3 0.29.2. Because this crate is intentionally
+The extension currently uses PyO3 0.30.1 (Plan 341). Because this crate is intentionally
 excluded from the Rust workspace, its `Cargo.lock` is maintained and audited
 separately from the workspace lockfile; the shared supply-chain check covers
 both closures.
@@ -223,9 +223,11 @@ crates/eggserve-python/
     └── py.typed        # PEP 561 typed-package marker
 ```
 
-The Python distribution is at `0.2.6` on the pending patch line (the
-published wheel is `0.2.5`; the Rust side tracks the `0.5.2` leaves); no new
-protocol is surfaced to Python — the facade remains H1-only.
+The Python distribution is at `0.5.2` on the pending patch line: the wheel
+version marches `eggserve-server` (Plan 339), so the wheel line names the
+product rather than the `eggnet-tls` leaf, and the most recently published
+wheel (`0.2.5`) is two numbers behind it. No new protocol is surfaced to
+Python — the facade remains H1-only.
 
 ## Security boundary
 

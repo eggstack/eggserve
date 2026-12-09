@@ -5,7 +5,8 @@ This document defines the exact product surface, behavioral guarantees, and comp
 Development metadata: the current tree is prepared at the pending `0.5.2`
 patch line (`eggserve-server`/`eggserve-static`/`eggserve-h3`/`eggserve-core
 0.5.2`, `eggserve-primitives`/`eggserve-bin 0.2.4`, `eggnet-tls 0.2.6`,
-Python wheel `0.2.6`; see `crates/*/Cargo.toml`). Development metadata is not
+Python wheel `0.5.2` — the wheel version marches `eggserve-server`, Plan 339;
+see `crates/*/Cargo.toml`). Development metadata is not
 a publication claim: the most recently published Rust line is the corrective
 `0.5.0` line plus `eggserve-static 0.5.1`, and the published wheel is
 `eggserve 0.2.5`. This line carries the intentional pre-1.0 `0.1.x` →
@@ -45,7 +46,7 @@ musl free-threaded builds are not supported.
 |----------|-------------|--------------|
 | `eggserve` binary | CLI static file server | `cargo install` |
 | `eggserve-core` crate | Rust compatibility/composition umbrella over the direct primitives, runtime, static-serving, TLS, and optional protocol adapters | crates.io (published; the pending `0.5.2` line is not yet uploaded) |
-| Python wheel `eggserve` | Python package containing the native extension, CLI entry point, and Rust primitives | PyPI (published `0.2.5`, ten `cp311-abi3` wheels; the pending `0.2.6` line adds the Stable `cp314-cp314t` family) |
+| Python wheel `eggserve` | Python package containing the native extension, CLI entry point, and Rust primitives | PyPI (published `0.2.5`, ten `cp311-abi3` wheels; the pending `0.5.2` wheel adds the Stable `cp314-cp314t` family and moves the PyPI line `0.2.5` → `0.5.2`, because the wheel version now marches `eggserve-server`) |
 
 ### Release manifest provenance
 

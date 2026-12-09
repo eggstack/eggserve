@@ -1,12 +1,25 @@
 # Changelog
 
-## Unreleased — pending `0.5.2` patch line (Plans 320–338)
+## Unreleased — pending `0.5.2` patch line (Plans 320–339)
 
 Nothing in this section is published. On 2026-12-08 the maintainer selected
 the patch line and the tree was prepared at `server`/`static`/`h3`/`core
-0.5.2`, `primitives`/`bin 0.2.4`, `eggnet-tls 0.2.6`, and wheel `0.2.6`; the
+0.5.2`, `primitives`/`bin 0.2.4`, `eggnet-tls 0.2.6`, and wheel `0.5.2`; the
 most recently published line remains the corrective `0.5.0` set plus
 `eggserve-static 0.5.1` and wheel `0.2.5`.
+
+- **PyPI version marches `eggserve-server` (Plan 339).** The wheel version is
+  now `eggserve-server`'s `[package] version` (`0.5.2`) instead of the root
+  `[workspace.package] version`. That table value is `eggnet-tls`'s leaf line —
+  it is the only member that inherits it — so the release gate was pinning the
+  distribution to the TLS substrate (`0.2.x`) while the product advanced to
+  `0.5.x`. The metadata gate now reads the product crate and rejects drift in
+  either direction, `--print-version` is the workflow's single version source
+  (replacing a root-manifest grep), and `scripts/check-release-workflow.py`
+  fails if the workflow stops using it. No leaf crate version changes, no
+  published artifact is renumbered (PyPI carries no `0.2.6`, so the next
+  publication moves `0.2.5` → `0.5.2`), and there is no runtime, HTTP, TLS, or
+  Python API change.
 
 - **Free-threaded CPython 3.14t (Plans 333–334, 332; Stable).** The extension
   now states `#[pymodule(gil_used = false)]` explicitly and ships an additive

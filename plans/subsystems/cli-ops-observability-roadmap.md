@@ -1,6 +1,6 @@
 # CLI, Ops, and Observability Roadmap
 
-Status: active (312–319, 320, 323, 325, and 326 closed; 338 conditionally closed)
+Status: active (312–319, 320, 323, 325, and 326 closed; 338 conditionally closed; 340 and 341 closed)
 
 Long-term references:
 
@@ -436,6 +436,92 @@ and release-metadata gates. The remote merged-commit CI and the next scheduled
 advisory scan are the named condition that closes the record
 (`plans/closure/cli-ops-observability/338-advisory-remediation-and-patch-line-release-readiness.md`).
 
+### Milestone 340 — Compatible dependency refresh
+
+Class: infrastructure
+
+Objective: move the root, wheel, and fuzz lockfiles to the newest
+semver-compatible dependency set in one bounded pass, without changing a
+manifest requirement or taking a breaking upgrade.
+
+The three closures are behind. The workspace lockfile has 26 compatible
+updates available — including the direct `rustls 0.23.46 → 0.23.48`, `hyper
+1.12.0 → 1.13.1`, `http 1.5.0 → 1.6.0`, `bytes 1.12.1 → 1.12.2`, and `serde
+1.0.229 → 1.0.230` — the excluded wheel closure 8, and the fuzz closure 8.
+Every candidate declares `rust_version` at or below MSRV 1.89, and the
+`rustls` caret floor already admits the newer patch.
+
+Dependencies: Milestone 325 (hard, closed) supplies the three-lockfile
+procedure and the shared-package alignment check; Milestone 338 (closed)
+refreshed only the two advisory-driven packages. Operational: crates.io.
+
+Deliverable boundary: lockfile-only changes, refreshed through each crate's
+own manifest; shared-package alignment across the closures; the deferred four
+(`pyo3 0.30`, `phf 0.14`, `rcgen 0.14`, `tokio-tungstenite 0.30`) stay at
+their current requirements. No manifest requirement, product version, source,
+or API change.
+
+User or operator value: one consistent compatible HTTP/TLS stack across the
+published crates, the wheel, and the fuzz workspace; compatible fixes land;
+future advisory response reconciles one resolution instead of three.
+
+Exit conditions: all three closures are refreshed and aligned; audits,
+denies, and the floor guard pass with no ignores; the MSRV 1.89 lanes, the
+full test suites, and the installed-wheel suite pass; `git diff` shows only
+lockfiles.
+
+Closed (2026-12-09): the applied set matched the recorded dry runs exactly
+(26 root, 8 wheel, 8 fuzz), shared identities align, and the post-apply dry
+runs offer nothing further inside a declared requirement except the four
+Milestone 341 packages and two parent-constrained transitives. One recorded
+deviation: `rustls 0.23.48` deprecates the *ring* default provider, which
+would fail the `-D warnings` clippy lane, so the lockfile commit is followed
+by an independently revertable commit carrying a scoped
+`#[allow(deprecated)]` at the two production sites and the fixtures that
+install the process default. The policy rule is recorded in
+`docs/dependency-policy.md`. Closure:
+`plans/closure/cli-ops-observability/340-compatible-dependency-refresh.md`.
+
+### Milestone 341 — Breaking dependency upgrades
+
+Class: infrastructure (with four owning-subsystem contracts)
+
+Objective: take the four upgrades Milestone 325 explicitly deferred —
+`pyo3 0.29.2 → 0.30.1` (production, wheel), `phf 0.11 → 0.14.0` (production,
+the single 55-entry `MIME_MAP` site), `rcgen 0.13 → 0.14.12` (dev only, ~17
+TLS fixture files across four crates), and `tokio-tungstenite 0.26 → 0.30.0`
+(dev only, one tunnel-upgrade fixture) — as four independently landable work
+packages.
+
+Dependencies: Milestone 340 (hard) for a current review baseline; interface
+with the owning subsystems (python-facade, static-confinement, tls-identity,
+direct-h1-runtime). Status is `proposed` because the breaking surfaces are
+not yet enumerated in code.
+
+Deliverable boundary: four manifest requirement changes plus the adaptations
+each requires. No dependency is added or removed, no public API changes, no
+tier changes, and no release is cut.
+
+User or operator value: the tree is current beyond the semver boundary on the
+maintainers' schedule rather than at an upstream deadline, with each breakage
+reviewed by the subsystem that owns the contract.
+
+Exit conditions: each work package lands green on its own — the
+`#[pymodule(gil_used = false)]` declaration and both wheel ABI families
+survive the `pyo3` move, the MIME map behaves byte-identically, every TLS
+fixture still generates real material, and the production core graph stays
+WebSocket-free.
+
+Closed (2026-12-09) in four commits: `tokio-tungstenite 0.30.0` (fixture
+unchanged, 9/9 tunnel tests, production graph still WebSocket-free, and the
+`generic-array` residual from Milestone 340 disappears), `phf 0.14.0` (55-entry
+map unchanged, 373 static tests), `rcgen 0.14.12` (one field rename;
+`CertifiedKey::key_pair` -> `signing_key`; every TLS suite green), and
+`pyo3 0.30.1` (bridge unchanged, both wheel families at `0.5.2`, 885
+installed-wheel tests, free-threaded import GIL-free). Closure:
+`plans/closure/cli-ops-observability/341-breaking-dependency-upgrades.md`.
+
+
 ## 8. Cross-cutting requirements
 
 ### Storage and migration
@@ -516,3 +602,5 @@ changing any resolved version.
 | 325 | closed | `plans/implementation/cli-ops-observability/325-compatible-dependency-refresh-and-tool-pins.md` | `plans/closure/cli-ops-observability/325-compatible-dependency-refresh-and-tool-pins.md` | Closed: all three latest-compatible lockfiles are refreshed, shared package identities align, and post-update dry runs offer zero further updates. Both audit tools are current and the end-to-end supply-chain script passes. Floors, MSRV 1.89, and first-party feature activations remain intact; upstream transitive tree differences and the macOS wrapper skip limitation are recorded in the closure. No source/API/behavior change, publication, or version bump. |
 | 326 | closed | `plans/implementation/cli-ops-observability/326-public-bind-acknowledgment-hardening.md` | `plans/closure/cli-ops-observability/326-public-bind-acknowledgment-hardening.md` | CLI/Python gate requires `--public`/`public=True` for any non-loopback bind; docs corrected; `HTTPServer` constructor address remains intent. Originally allocated 320 on the feature branch before the post-audit batch claimed that number. |
 | 338 | conditionally closed | `plans/implementation/cli-ops-observability/338-advisory-remediation-and-patch-line-release-readiness.md` | `plans/closure/cli-ops-observability/338-advisory-remediation-and-patch-line-release-readiness.md` | `serde_json 1.0.154` advisories (RUSTSEC-2026-0659/-0649/-0650) fail the supply-chain job and the daily Advisory scan; `pin-project-lite 0.2.17` is yanked. The readiness review also found `eggnet-tls 0.2.5` unpublished (crates.io has `0.2.0`) and no `cp314t` wheel on PyPI. Release-ready only; no publish. |
+| 340 | closed | `plans/implementation/cli-ops-observability/340-compatible-dependency-refresh.md` | `plans/closure/cli-ops-observability/340-compatible-dependency-refresh.md` | Three closures were behind (26/8/8 compatible updates). Closed in `194d5e5` with the exact set the dry runs recorded, shared identities aligned, floors and MSRV 1.89 intact, and every gate green. Recorded deviation in `3802494`: `rustls 0.23.48` deprecates the *ring* default provider, so the production sites and the fixtures that install the process default carry a scoped `#[allow(deprecated)]` and `docs/dependency-policy.md` states the rule. The four breaking upgrades stay deferred to 341; two parent-constrained transitives are recorded as not actionable. |
+| 341 | closed | `plans/implementation/cli-ops-observability/341-breaking-dependency-upgrades.md` | `plans/closure/cli-ops-observability/341-breaking-dependency-upgrades.md` | The four upgrades 325 deferred, landed as four independent commits. Three needed no source change; `rcgen 0.14` needed only `CertifiedKey::key_pair` -> `signing_key`. Both wheel families build at `0.5.2`, 885 installed-wheel tests pass, the free-threaded import stays GIL-free, the production graph stays WebSocket-free, and the tungstenite bump removed `generic-array` from the root closure. |

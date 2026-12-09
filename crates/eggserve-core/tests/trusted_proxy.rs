@@ -823,6 +823,7 @@ async fn wire_proxy_malformed_closes_before_service() {
 async fn wire_tls_after_proxy_ordering() {
     use std::sync::Arc as StdArc;
 
+    #[allow(deprecated)]
     let _ = rustls::crypto::ring::default_provider().install_default();
     let key_pair = rcgen::KeyPair::generate().expect("generate key pair");
     let params =
