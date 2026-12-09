@@ -77,7 +77,7 @@ async fn caller_owned_tls_h1_stream_uses_direct_policy_api() {
     let certified = rcgen::generate_simple_self_signed(vec!["localhost".into()]).unwrap();
     let certificate = rustls::pki_types::CertificateDer::from(certified.cert.der().to_vec());
     let private_key =
-        rustls::pki_types::PrivateKeyDer::Pkcs8(certified.key_pair.serialize_der().into());
+        rustls::pki_types::PrivateKeyDer::Pkcs8(certified.signing_key.serialize_der().into());
     let mut server_config = rustls::ServerConfig::builder()
         .with_no_client_auth()
         .with_single_cert(vec![certificate.clone()], private_key)

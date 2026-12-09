@@ -67,7 +67,7 @@ tower-service = "0.3"
 tower-layer = "0.3"
 
 # Shared dev-dependency specifications
-rcgen = "0.13"
+rcgen = "0.14"
 tempfile = "3"
 proptest = "1"
 libc = "0.2"
