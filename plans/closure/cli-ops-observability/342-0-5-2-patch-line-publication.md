@@ -46,9 +46,9 @@ Implementation commits or pull requests:
   `9053f4b61c74f193baceda312b9c734785c08bfd`.
 - Annotated tag `v0.5.2` → `9053f4b61c74f193baceda312b9c734785c08bfd`,
   pushed to `origin` (tag object `f82b4827025024017c9dd2b23ce922e114689265`).
-- The publication-evidence pull request — this record's amendment, the
-  registry and roadmap disposition, and the publication-state
-  documentation sweep (§6.3).
+- PR #16 — the publication-evidence pull request: this record's
+  amendment, the registry and roadmap disposition, and the
+  publication-state documentation sweep (§6.3).
 
 ## 1. Executive finding
 
