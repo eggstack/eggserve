@@ -129,7 +129,7 @@ observed.
 | `cargo check -p eggserve-bin --features http3,tls` | "Finished `dev` profile"; exit 0 |
 | `./scripts/verify.sh fast` | exit 0 — workspace tests, the H2/H3 clippy lanes, the excluded Python crate's check and clippy, the fuzz bins' check and clippy, and `cargo fmt --check`; the platform-compile coverage is opt-in and was skipped |
 | `cd crates/eggserve-python && maturin build --interpreter python3.12 --locked --out /tmp/whl343` | "📦 Built wheel for abi3 Python ≥ 3.11 to /tmp/whl343/eggserve-0.5.2-cp311-abi3-manylinux_2_34_x86_64.whl" |
-| the `METADATA` comparison (script in the implementation plan §7.3) | `long_description == README.md + "\\n"` → True; `Description-Content-Type: text/markdown; charset=UTF-8; variant=GFM` |
+| the `METADATA` comparison (script in the implementation plan §7.3) | `long_description == root README + b"\n"` → True; `Description-Content-Type: text/markdown; charset=UTF-8; variant=GFM` |
 | the deliberate-drift negative test | the preflight exits 1 with "the wheel readme … is not byte-identical with the GitHub README …"; the file was restored and `cmp README.md crates/eggserve-python/README.md` is clean |
 | the `maturin` out-of-tree `readme` experiment | "💥 maturin failed … `project.readme` path `../../README.md` resolves outside allowed metadata root" |
 
@@ -356,8 +356,8 @@ asked to close is discharged.
   (F7), and a topology rule keeps it that way.
 - The wheel's PyPI description is the GitHub README, byte for byte, proven
   by a locally built wheel and gated against drift.
-- Three guards gained a rule each, and each rule has mutation self-tests
-  that prove it fails closed.
+- Four rules across three guards, each with mutation self-tests that prove
+  it fails closed.
 - `verify.sh fast`, the two-lockfile supply-chain gate, the layered
   package verification, and every release gate in the tree are green.
 
