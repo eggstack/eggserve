@@ -117,7 +117,9 @@ claims a verification that was not run.
 
 ## 3. Commands actually run
 
-All run on 2026-12-09 from `ea66793` on Linux x86_64.
+All run on 2026-12-09 on Linux x86_64. The first table is the readiness
+review, executed at the reviewed baseline `ea66793`; §3.1 is the
+publication, executed against the release baseline `9053f4b`.
 
 | Command | Outcome |
 |---|---|
