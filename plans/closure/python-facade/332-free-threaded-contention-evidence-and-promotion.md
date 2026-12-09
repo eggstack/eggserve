@@ -1,5 +1,19 @@
 # Python Facade Milestone 332 — Closure Status
 
+> **Correction — Milestone 342 (2026-12-09).** §4's and §11's wheel names
+> `eggserve-0.2.5-cp314-cp314t-*.whl` are **aggregate-only** artifacts, and
+> §11's closing sentence "The shipped artifact and the tested artifact are
+> the same bytes" does not describe a shipped artifact. Both release runs
+> were `publish_target: none` runs: they built and assembled the wheel set
+> and published nothing. The PyPI `eggserve 0.2.5` set carries ten
+> `cp311-abi3` wheels and **no** `cp314-cp314t` file, so no free-threaded
+> wheel has ever been shipped, and the `0.2.5` in those filenames was the
+> pre-Plan-339 version authority rather than a published release. The
+> shipped free-threaded family first appears with the `0.5.2` wheel
+> published by Milestone 342, and its per-target evidence is that
+> publication's own soak rather than the records above. The tier decision
+> stands: the records are provenance-complete for the bytes they tested.
+
 Status: closed — **the free-threaded family is promoted to Stable**
 
 Source implementation plan:
