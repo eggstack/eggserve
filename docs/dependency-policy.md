@@ -86,7 +86,7 @@ The following dependency categories are approved for initial development:
 | Compile-time map | `phf` (`eggserve-static` only) | Perfect hash function map for MIME type lookup; Plan 225 removed the leftover core edge so the table lives once in the static authority |
 | CLI parsing | manual (no clap) | Manual argument parsing in `eggserve-bin` |
 | Error derive | `thiserror` | Derive macro for Error types |
-| Python bindings | `pyo3` 0.29.2 (eggserve-python only) | PyO3 bindings for Python wheel; pinned above the current RustSec advisories affecting 0.24.x |
+| Python bindings | `pyo3` 0.30.1 (eggserve-python only) | PyO3 bindings for Python wheel; pinned above the current RustSec advisories affecting 0.24.x |
 | TLS | `rustls` 0.23.46+ (optional, feature-gated) | TLS termination; floor is security-sensitive (Plan 218, RUSTSEC-2026-0285; raised to 0.23.46 by Plan 318 for RUSTSEC-2026-0346, -0347, -0348, -0349) |
 | TLS | `tokio-rustls` (optional, feature-gated) | Async TLS stream wrapping |
 | TLS | `rustls-pki-types` (optional, feature-gated) | PEM certificate and key parsing |
@@ -280,7 +280,8 @@ same versions:
 
 The root and Python closures also resolve `rustls-pki-types 1.16.0`,
 `rustls-webpki 0.103.17`, and `tokio-rustls 0.26.6`; the Python lockfile
-resolves `pyo3 0.29.3` within its existing `0.29.2` requirement. The root
+resolved `pyo3 0.29.3` within its then-current `0.29.2` requirement
+(superseded by Plan 341: `pyo3 0.30.1`). The root
 closure resolves `quinn 0.11.12` while `h3 0.0.8` and `h3-quinn 0.0.10`
 remain unchanged; the H3 tier remains experimental. The declared `rustls
 0.23.46` floor and the Plan 320 QUIC/`rustix`/`tokio` floors are preserved.
@@ -310,17 +311,44 @@ now resolve to:
 
 The root and Python closures also resolve `rustls 0.23.48`,
 `rustls-pki-types 1.16.0`, `rustls-webpki 0.103.17`, and
-`tokio-rustls 0.26.6`; the Python lockfile keeps `pyo3 0.29.3` inside its
-existing `0.29.2` requirement. The root closure resolves `quinn 0.11.12`
-while `h3 0.0.8` and `h3-quinn 0.0.10` are unchanged, so the H3 tier remains
+`tokio-rustls 0.26.6`; the Python lockfile kept `pyo3 0.29.3` inside its
+then-current `0.29.2` requirement (superseded by Plan 341: `pyo3 0.30.1`).
+The root closure resolves `quinn 0.11.12` while `h3 0.0.8` and
+`h3-quinn 0.0.10` are unchanged, so the H3 tier remains
 experimental. The declared `rustls 0.23.46` caret floor and the Plan 320
 QUIC/`rustix`/`tokio` floors are preserved; `0.23.48` is taken because
 `0.23.47` carries the GHSA-2mjx-qc3c-rqvc early-data fix, and the *ring*
 provider deprecation it introduces is handled by the scoped-allow rule above.
 The four requirement-blocked upgrades (`pyo3 0.30`, `phf 0.14`, `rcgen
-0.14`, `tokio-tungstenite 0.30`) are Milestone 341, not this refresh. The
-complete per-lockfile delta and validation evidence are recorded in
+0.14`, `tokio-tungstenite 0.30`) were Milestone 341, which adopted them (see
+the Plan 341 baseline below). The complete per-lockfile delta and validation
+evidence for this refresh are recorded in
 `plans/closure/cli-ops-observability/340-compatible-dependency-refresh.md`.
+
+## Resolved lockfile baseline (Plan 341, 2026-12-09)
+
+Plan 341 took the four breaking upgrades Plan 325 deferred, each as its own
+revertable commit:
+
+| Crate | Before | After | Scope |
+|---|---:|---:|---|
+| `pyo3` | `0.29.3` | `0.30.1` | production (wheel) |
+| `phf` | `0.11.3` | `0.14.0` | production (static) |
+| `rcgen` | `0.13.2` | `0.14.12` | dev only |
+| `tokio-tungstenite` | `0.26.2` | `0.30.0` | dev only |
+
+Three needed no source change; `rcgen 0.14` renamed
+`CertifiedKey::key_pair` to `signing_key`. The `tokio-tungstenite` move
+removes `generic-array 0.14.7` and its `rand`/`getrandom`/`zerocopy` chain
+from the root closure, so only `matchit 0.8.4` stays parent-constrained (by
+the `axum` dev-dependency). `rcgen 0.14` adds an X.509 parsing chain to the
+dev closure only (`x509-parser`, `asn1-rs`, `der-parser`, `oid-registry`,
+`nom`, `rusticata-macros`, `num-bigint`/`num-integer`, `time-macros`,
+`synstructure`, `displaydoc`, `lazy_static`, `minimal-lexical`) and moves
+`pem` 3 → 4, `yasna` 0.5 → 0.6, and `base64` 0.22 → 0.23. Both wheel ABI
+families build at `0.5.2`, and the production graphs stay ring-only and
+WebSocket-free. The complete evidence is in
+`plans/closure/cli-ops-observability/341-breaking-dependency-upgrades.md`.
 
 ## Release validation tool versions
 

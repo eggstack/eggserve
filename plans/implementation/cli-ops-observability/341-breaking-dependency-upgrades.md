@@ -1,6 +1,12 @@
 # CLI, ops, and observability Milestone 341 — Breaking dependency upgrades
 
-Status: proposed (blocked on Milestone 340 for its review baseline)
+Status: implemented (closure:
+`plans/closure/cli-ops-observability/341-breaking-dependency-upgrades.md`,
+closed)
+
+All four work packages landed. The breaking surfaces were enumerated against
+the code before each upgrade: three needed no source change, and `rcgen 0.14`
+needed one field rename (`CertifiedKey::key_pair` -> `signing_key`).
 
 Repository baseline: `feb32b0` (`main`, merge of PR #11). Each work package
 re-bases onto the commit it lands on.

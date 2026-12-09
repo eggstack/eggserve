@@ -1,6 +1,6 @@
 # CLI, Ops, and Observability Roadmap
 
-Status: active (312–319, 320, 323, 325, and 326 closed; 338 conditionally closed; 340 closed; 341 in progress)
+Status: active (312–319, 320, 323, 325, and 326 closed; 338 conditionally closed; 340 and 341 closed)
 
 Long-term references:
 
@@ -512,6 +512,15 @@ survive the `pyo3` move, the MIME map behaves byte-identically, every TLS
 fixture still generates real material, and the production core graph stays
 WebSocket-free.
 
+Closed (2026-12-09) in four commits: `tokio-tungstenite 0.30.0` (fixture
+unchanged, 9/9 tunnel tests, production graph still WebSocket-free, and the
+`generic-array` residual from Milestone 340 disappears), `phf 0.14.0` (55-entry
+map unchanged, 373 static tests), `rcgen 0.14.12` (one field rename;
+`CertifiedKey::key_pair` -> `signing_key`; every TLS suite green), and
+`pyo3 0.30.1` (bridge unchanged, both wheel families at `0.5.2`, 885
+installed-wheel tests, free-threaded import GIL-free). Closure:
+`plans/closure/cli-ops-observability/341-breaking-dependency-upgrades.md`.
+
 
 ## 8. Cross-cutting requirements
 
@@ -594,4 +603,4 @@ changing any resolved version.
 | 326 | closed | `plans/implementation/cli-ops-observability/326-public-bind-acknowledgment-hardening.md` | `plans/closure/cli-ops-observability/326-public-bind-acknowledgment-hardening.md` | CLI/Python gate requires `--public`/`public=True` for any non-loopback bind; docs corrected; `HTTPServer` constructor address remains intent. Originally allocated 320 on the feature branch before the post-audit batch claimed that number. |
 | 338 | conditionally closed | `plans/implementation/cli-ops-observability/338-advisory-remediation-and-patch-line-release-readiness.md` | `plans/closure/cli-ops-observability/338-advisory-remediation-and-patch-line-release-readiness.md` | `serde_json 1.0.154` advisories (RUSTSEC-2026-0659/-0649/-0650) fail the supply-chain job and the daily Advisory scan; `pin-project-lite 0.2.17` is yanked. The readiness review also found `eggnet-tls 0.2.5` unpublished (crates.io has `0.2.0`) and no `cp314t` wheel on PyPI. Release-ready only; no publish. |
 | 340 | closed | `plans/implementation/cli-ops-observability/340-compatible-dependency-refresh.md` | `plans/closure/cli-ops-observability/340-compatible-dependency-refresh.md` | Three closures were behind (26/8/8 compatible updates). Closed in `194d5e5` with the exact set the dry runs recorded, shared identities aligned, floors and MSRV 1.89 intact, and every gate green. Recorded deviation in `3802494`: `rustls 0.23.48` deprecates the *ring* default provider, so the production sites and the fixtures that install the process default carry a scoped `#[allow(deprecated)]` and `docs/dependency-policy.md` states the rule. The four breaking upgrades stay deferred to 341; two parent-constrained transitives are recorded as not actionable. |
-| 341 | proposed | `plans/implementation/cli-ops-observability/341-breaking-dependency-upgrades.md` | `plans/closure/cli-ops-observability/341-breaking-dependency-upgrades.md` | The four upgrades 325 deferred, as four independent work packages; every candidate is MSRV-compatible; readiness waits on enumerating the breaking surfaces and on 340. |
+| 341 | closed | `plans/implementation/cli-ops-observability/341-breaking-dependency-upgrades.md` | `plans/closure/cli-ops-observability/341-breaking-dependency-upgrades.md` | The four upgrades 325 deferred, landed as four independent commits. Three needed no source change; `rcgen 0.14` needed only `CertifiedKey::key_pair` -> `signing_key`. Both wheel families build at `0.5.2`, 885 installed-wheel tests pass, the free-threaded import stays GIL-free, the production graph stays WebSocket-free, and the tungstenite bump removed `generic-array` from the root closure. |

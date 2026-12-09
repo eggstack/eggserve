@@ -8,7 +8,7 @@ primitives and subprocess lifecycle helpers are kept in separate namespaces.
 The wheel includes an `eggserve` console script backed by the native extension
 (no separate bundled binary).
 
-The extension currently uses PyO3 0.29.2. Because this crate is intentionally
+The extension currently uses PyO3 0.30.1 (Plan 341). Because this crate is intentionally
 excluded from the Rust workspace, its `Cargo.lock` is maintained and audited
 separately from the workspace lockfile; the shared supply-chain check covers
 both closures.

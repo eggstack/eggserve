@@ -201,7 +201,7 @@ Seven workspace crates plus one excluded Python packaging crate:
 - `crates/eggserve-h3/` — experimental H3/QUIC transport adapter (Plan 220 authority)
 - `crates/eggserve-core/` — compatibility and composition umbrella preserving the mature API (facades, adapters, documented orchestration; Plan 225 closure)
 - `crates/eggserve-bin/` — binary: CLI, accept loop, signal handling (Plan 221: neutral paths on leaf crates; extended orchestration compatibility-owned under Plan 225)
-- `crates/eggserve-python/` — Python wheel packaging (maturin + PyO3 0.29.2, Plan 221: neutral bridge on leaf crates + confirmed-used `eggserve_bin::run_cli`; excluded from workspace; packages the native extension and extension-backed CLI, with no separate bundled executable)
+- `crates/eggserve-python/` — Python wheel packaging (maturin + PyO3 0.30.1, Plan 221: neutral bridge on leaf crates + confirmed-used `eggserve_bin::run_cli`; excluded from workspace; packages the native extension and extension-backed CLI, with no separate bundled executable)
 
 Other directories: `architecture/` (deep-dive docs), `docs/` (reference docs),
 `plans/` (planning hierarchy: `README.md` + `registry.md` + `000`–`003` canonical docs +
