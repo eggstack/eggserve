@@ -110,13 +110,15 @@ Dependency vocabulary: **hard / interface / soft / operational** (`003-planning-
   `eggserve 0.5.2` wheel on PyPI with 13 files on 10 platform tags, six
   registry-only consumer proofs, and the annotated tag `v0.5.2` with the
   GitHub Release "0.5.2 release line".
-  The residual findings are no longer publication gates. F4, F5, F7, F8,
-  and F11 are procedure-text or hygiene items for a corrective pass; F12
-  (Medium) records that the free-threaded contention evidence binds to the
-  rehearsal aggregate rather than the published archive bytes, because the
-  wheel build is not byte-reproducible; and F13 (Low) records that the
-  macOS arm64 post-publish smoke lane could not acquire a GitHub-hosted
-  macOS arm64 runner. Neither blocks the published line.
+  All thirteen post-publication smoke lanes are green on the published
+  wheels, including the three free-threaded GIL-free assertions; the macOS
+  arm64 lane needed four attempts for hosted-runner capacity (F13, now
+  discharged). The residual findings are no longer publication gates. F4,
+  F5, F7, F8, and F11 are procedure-text or hygiene items for a corrective
+  pass, and F12 (Medium) records that the free-threaded contention evidence
+  binds to the rehearsal aggregate rather than the published archive bytes,
+  because the wheel build is not byte-reproducible. Neither blocks the
+  published line.
   Details: `plans/closure/cli-ops-observability/342-0-5-2-patch-line-publication.md`.
 
 The corrective republication is **complete**. The `0.5.0` line is published
@@ -156,7 +158,7 @@ Plan 318; that residual item is closed.
 | Post-security-audit corrective plans (320–324) | closed | `plans/implementation/cli-ops-observability/320-h3-quic-advisory-remediation.md` (High); `plans/implementation/direct-h1-runtime/321-trusted-proxy-peerless-transport-boundary.md` (Medium); `plans/implementation/python-facade/322-streamed-response-producer-lifecycle-bounds.md` (Medium); `plans/implementation/cli-ops-observability/323-post-audit-operator-and-repository-hygiene-sweep.md` (Low/Info sweep); `plans/implementation/direct-h1-runtime/324-runtime-tls-hardening-followups.md` (Low). Derived from the 2026-11-16 security audit; no code changes were made by the audit. Closure records: `plans/closure/cli-ops-observability/320-h3-quic-advisory-remediation.md`, `plans/closure/direct-h1-runtime/321-trusted-proxy-peerless-transport-boundary.md`, `plans/closure/python-facade/322-streamed-response-producer-lifecycle-bounds.md`, `plans/closure/cli-ops-observability/323-post-audit-operator-and-repository-hygiene-sweep.md`, `plans/closure/direct-h1-runtime/324-runtime-tls-hardening-followups.md`. |
 | Dependency maintenance (325) | closed | `plans/implementation/cli-ops-observability/325-compatible-dependency-refresh-and-tool-pins.md` | Latest-compatible lockfile refresh across root/Python/fuzz, shared-crate alignment, security floors and MSRV preserved, and supply-chain tool pins raised to `cargo-audit 0.23.0` / `cargo-deny 0.21.0` with the script adapted. Breaking upgrades and publication are out of scope. |
 | Advisory remediation + release readiness (338) | closed | `plans/closure/cli-ops-observability/338-advisory-remediation-and-patch-line-release-readiness.md` | `serde_json` advisories remediated in the lockfiles, yanked `pin-project-lite` refreshed, patch line synchronized, `eggnet-tls` floor raised, publication claims corrected. Local gates green. **Condition discharged** (Plan 342, 2026-12-09): CI run `48313363393` green on merged `main` `be51293` (`supply-chain` among the six green jobs) and Advisory scan run `48313414585` green on the same SHA (`workflow_dispatch` on merged `main`, recorded as a substitute for the scheduled scan). No publish. |
-| 0.5.2 patch-line publication (342) | closed | `plans/closure/cli-ops-observability/342-0-5-2-patch-line-publication.md` (published 2026-12-09 from release baseline `9053f4b`: seven crates on crates.io in dependency order with per-crate checksums, the `eggserve 0.5.2` wheel on PyPI with 13 files on 10 platform tags including the first Stable `cp314-cp314t` upload, exact-SHA CI `48317096590` and Advisory scan `48317115001`, release aggregate `48320443284`, free-threaded soak `48327130770`, publish run `48351654894`, six registry-only consumer proofs, tag `v0.5.2` and the GitHub Release "0.5.2 release line". Eleven readiness findings F1–F11 plus two publication findings F12 and F13 are recorded; F1–F3, F9, and F10 are discharged and the rest are procedure-text or evidence-binding items for a corrective pass.) |
+| 0.5.2 patch-line publication (342) | closed | `plans/closure/cli-ops-observability/342-0-5-2-patch-line-publication.md` (published 2026-12-09 from release baseline `9053f4b`: seven crates on crates.io in dependency order with per-crate checksums, the `eggserve 0.5.2` wheel on PyPI with 13 files on 10 platform tags including the first Stable `cp314-cp314t` upload, exact-SHA CI `48317096590` and Advisory scan `48317115001`, release aggregate `48320443284`, free-threaded soak `48327130770`, publish run `48351654894`, six registry-only consumer proofs, tag `v0.5.2` and the GitHub Release "0.5.2 release line". Eleven readiness findings F1–F11 plus two publication findings F12 and F13 are recorded; F1–F3, F9, F10, and F13 are discharged and the rest are procedure-text or evidence-binding items for a corrective pass.) |
 
 ## Legacy trace pointer
 

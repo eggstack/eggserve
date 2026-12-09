@@ -8,12 +8,11 @@ release baseline `9053f4b`. The three publication gates this record
 originally named (F2, F3, F9) are discharged, and Milestone 338's own
 condition discharge (F10) accompanies F3.
 
-One post-publication verification item remains outstanding and is recorded
-as finding **F13** (§7): the `Post-publish smoke: macOS arm64 (CPython
-3.11)` lane of release run `48351654894` could not acquire a GitHub-hosted
-macOS arm64 runner. The other 12 of the 13 post-publish smoke lanes are
-green, including all three free-threaded GIL-free lanes. The gap is a
-hosted-runner capacity condition, not a product failure (§4.6.3).
+All thirteen post-publication smoke lanes are green on the **published**
+wheels, including the three free-threaded GIL-free assertions (§4.6.3). The
+macOS arm64 lane needed four attempts because GitHub-hosted `macos-latest`
+arm64 capacity on this repository is exhausted; that is recorded as finding
+**F13**, which is now discharged.
 
 Source implementation plan:
 
@@ -110,7 +109,7 @@ claims a verification that was not run.
 | The crates are published | `cargo publish -p <crate> --locked` for all seven crates in the §4.2 order, each confirmed visible on the crates.io API **and** the sparse index before the next ran. Checksums and publish timestamps in §4.6.1; none yanked | pass |
 | The wheel is published | Release run `48351654894` (`publish_target: pypi`) on `9053f4b`: `Publish to PyPI` **success** after the protected `pypi` environment approval (deployment id `8416600166`); PyPI serves `eggserve 0.5.2` with 13 files and the simple index carries all 13 | pass |
 | Registry-only consumer proof | Six fresh `/tmp` manifests pinned to `=0.5.2`, no path dependencies, live registry only: direct, direct+Tower, direct+TLS, core, core+H2, core+H3 — all **BUILD OK** (§4.6.4) | pass |
-| The post-publication smoke lanes pass | Release run `48351654894`: 13 smoke lanes, **12 `success`**, including all three free-threaded lanes that assert `sys._is_gil_enabled() is False` under `-X gil=0` | **partial** — the macOS arm64 (CPython 3.11) lane is outstanding; see F13 |
+| The post-publication smoke lanes pass | Release run `48351654894`: **13 of 13 smoke lanes `success`** on the published wheels, including all three free-threaded lanes that assert `sys._is_gil_enabled() is False` under `-X gil=0`. The run's overall conclusion is `success` on attempt 4 | pass |
 | The tag and the GitHub Release exist | Annotated tag `v0.5.2` at `9053f4b`, pushed to `origin`; GitHub Release "0.5.2 release line" published with the per-crate checksum table and the run ids (§4.6.5) | pass |
 | The publication workflow stays manual | Every publication action was a maintainer action performed with the maintainer's own credentials: the crates.io token, the `pypi` environment approval, the release dispatches, the tag push, and the merge. No workflow publishes on a push, tag, or merge | pass |
 | No version, manifest requirement, source, or API change | `git diff --stat ea66793 9053f4b` touches `plans/` and `CHANGELOG.md` only (7 files); no `Cargo.toml`, `pyproject.toml`, lockfile, or source file changed. This milestone's own diff adds the closure amendment, the registry/roadmap disposition, and the publication-state documentation sweep | pass |
@@ -167,7 +166,7 @@ observed, not an expectation.
 | `curl -s -A '…' https://crates.io/api/v1/crates/<crate>/<version>` | version read-back: checksum, `yanked=false`, `created_at` — §4.6.1 |
 | `gh workflow run release.yml -f publish_target=pypi --ref main` | runs `48330966815`, `48341801544`, `48346524307` — all three failed on cancelled macOS arm64 build jobs — then `48351654894` |
 | `gh api -X POST repos/eggstack/eggserve/actions/runs/48351654894/pending_deployments -F environment_ids[]=20150704628 -f state=approved` | deployment id `8416600166`; the `Publish to PyPI` job then ran and succeeded |
-| `gh run rerun 48351654894 --failed` | attempt 2: the Linux x86_64 musl lane green once the PyPI index had propagated; attempt 3: the macOS arm64 lane re-queued |
+| `gh run rerun 48351654894 --failed` | attempt 2: the Linux x86_64 musl lane green once the PyPI index had propagated; attempts 3 and 4: the macOS arm64 lane was cancelled on attempt 3 for runner capacity and **succeeded** on attempt 4 |
 | `curl -s -A '…' https://pypi.org/pypi/eggserve/0.5.2/json` | 13 files with SHA-256 digests, sizes, and upload timestamps — §4.6.2 |
 | `/tmp/eggserve-342-consumer-proof.sh` | six registry-only fixtures, all **BUILD OK** — §4.6.4 |
 | `git tag -a v0.5.2 9053f4b… -F …` then `git push origin v0.5.2` | annotated tag created and pushed; the remote ref is the tag object `f82b4827…` |
@@ -331,8 +330,8 @@ explicitly out of scope.
 #### 4.6.3 Post-publication smoke
 
 The smoke lanes install the wheel **from the public index**, so they
-exercise the published bytes. Thirteen lanes ran; twelve are green,
-including all three free-threaded lanes, each of which asserts
+exercise the published bytes. Thirteen lanes ran and **all thirteen are
+green**, including all three free-threaded lanes, each of which asserts
 `sys._is_gil_enabled() is False` under `-X gil=0`.
 
 | Lane | Conclusion |
@@ -346,7 +345,7 @@ including all three free-threaded lanes, each of which asserts
 | Linux armv7 glibc (CPython 3.11) | success |
 | Linux armv7 musl (Alpine) (CPython 3.11) | success |
 | macOS arm64 (free-threaded) (CPython 3.14t) | success — GIL-free assertion passed |
-| macOS arm64 (CPython 3.11) | **outstanding** — no hosted runner could be acquired; see F13 |
+| macOS arm64 (CPython 3.11) | success (attempt 4 — see below) |
 | Windows x86_64 (CPython 3.11) | success |
 | Windows x86_64 (free-threaded) (CPython 3.14t) | success — GIL-free assertion passed |
 | Windows ARM64 (CPython 3.11) | success |
@@ -360,18 +359,22 @@ throughout. The failed job was re-run (`gh run rerun 48351654894
 --failed`) once the index had propagated and is green on attempt 2. This
 is an index-propagation timing condition, not a product defect.
 
-**Hosted-runner capacity, disclosed.** The `macOS arm64 (CPython 3.11)`
-lane was cancelled on attempts 1 and 2 after the 15-minute runner
-acquisition timeout with `runner_name: null` and `steps: []`, and was
-re-queued on attempt 3. The same run's `Build wheel (macOS arm64)` and
+**Hosted-runner capacity, disclosed and closed.** The
+`macOS arm64 (CPython 3.11)` lane was cancelled on attempts 1, 2, and 3
+after the 15-minute runner-acquisition timeout, each time with
+`runner_name: null` and `steps: []` — GitHub-hosted `macos-latest` arm64
+capacity is exhausted on this repository. The same run's
+`Build wheel (macOS arm64)` and
 `Build wheel (macOS arm64 (free-threaded 3.14t))` lanes and its
 `macOS arm64 (free-threaded)` post-publish smoke lane all succeeded, so
-the capacity is intermittent rather than absent. Three earlier
-`publish_target: pypi` runs (`48330966815`, `48341801544`,
-`48346524307`) failed for the same reason — two cancelled macOS arm64
-build jobs each — and were correctly superseded; **no partial PyPI upload
-occurred from those runs**. `macos-14` does not provision for this
-repository (the Plan 334 note in `release/wheel-matrix.toml`).
+the capacity is intermittent rather than absent. On attempt 4 the lane
+acquired runner `GitHub Actions 1000098346` and **succeeded**; the run's
+overall conclusion is `success` with all thirteen smoke lanes green.
+Three earlier `publish_target: pypi` runs (`48330966815`,
+`48341801544`, `48346524307`) failed for the same reason — two cancelled
+macOS arm64 build jobs each — and were correctly superseded; **no partial
+PyPI upload occurred from those runs**. `macos-14` does not provision for
+this repository (the Plan 334 note in `release/wheel-matrix.toml`).
 
 #### 4.6.4 Registry-only consumer proof
 
@@ -397,7 +400,25 @@ line" published, with the per-crate checksum table, the line rationale,
 and the hosted run ids in the body. The tag is a record; no workflow
 publishes on a tag.
 
-#### 4.6.6 Which bytes the contention evidence describes (finding F12)
+#### 4.6.6 Free-threaded contention evidence
+
+Free-threaded soak run `48327130770`, dispatched against release run
+`48320443284` and the release baseline SHA `9053f4b`. Three per-target
+provenance records, each `qualified: true` with `problems: []`:
+
+| Target | Interpreter | HTTP requests | Failures | Overload rejections | Duration (s) |
+|---|---|---|---|---|---|
+| linux-x86_64-glibc | CPython 3.14.11 free-threading build (GCC 15.2.0) | 95,320 | 0 | 0 | 121.119 |
+| macos-arm64 | CPython 3.14.11 free-threading build (Clang 21.0.0) | 32,428 | 0 | 0 | 121.073 |
+| windows-x86_64 | CPython 3.14.11 free-threading build (MSC v.1944) | 73,323 | 0 | 0 | 120.948 |
+
+Every record reports `gil.disabled_build: true` with `enabled_before: false`
+and `enabled_after: false` — the GIL was disabled before and after every
+run, so the contention was exercised on a genuinely free-threaded
+interpreter. Each record also names its wheel file and that wheel's
+SHA-256. Which bytes those are is the subject of §4.6.7.
+
+#### 4.6.7 Which bytes the contention evidence describes (finding F12)
 
 The free-threaded soak consumed the aggregate of the `publish_target:
 none` rehearsal (run `48320443284`). The publish run
@@ -429,27 +450,18 @@ installed and ran the **published** wheels successfully from PyPI.
 
 ## 5. Known limitations
 
-1. **One post-publication smoke lane is outstanding.** The
-   `Post-publish smoke: macOS arm64 (CPython 3.11)` lane of run
-   `48351654894` has not acquired a GitHub-hosted macOS arm64 runner
-   (F13). The other 12 of the 13 lanes are green, including all three
-   free-threaded GIL-free lanes and the macOS arm64 free-threaded lane.
-   The same run's `Build wheel (macOS arm64)` lane is green, so the
-   wheel is well-formed; what remains unproven is that the published
-   `cp311-abi3` macOS arm64 wheel installs and serves on a macOS arm64
-   host.
-2. **The contention evidence binds to the rehearsal aggregate, not to the
-   published archive bytes.** The measured delta is in §4.6.6 (F12). On
+1. **The contention evidence binds to the rehearsal aggregate, not to the
+   published archive bytes.** The measured delta is in §4.6.7 (F12). On
    Linux x86_64 and macOS arm64 the soaked payload is byte-identical to
    the published wheel; on Windows x86_64 the native module differs by 24
    bytes of PE build stamp.
-3. **The `testpypi` environment has no required reviewer** and its
+2. **The `testpypi` environment has no required reviewer** and its
    trusted publisher registration is unconfirmed. TestPyPI was skipped in
    this release and stays out of scope.
-4. **The plan's broad local suites were carried forward, not re-run**
+3. **The plan's broad local suites were carried forward, not re-run**
    (§3). The carried commit is byte-identical to the baseline, and the
    release baseline differs from it only in `plans/` and `CHANGELOG.md`.
-5. **The five procedure-text findings are still open** (F4, F5, F7, F8,
+4. **The five procedure-text findings are still open** (F4, F5, F7, F8,
    F11). They are deliberately deferred to a corrective pass, not
    silently folded into a publication milestone.
 
@@ -519,8 +531,8 @@ Informational).
 | F9 | **`CHANGELOG.md` does not describe the shipping line.** Line 3 reads "## Unreleased — pending `0.5.2` patch line (Plans 320–339)"; neither Milestone 340 nor 341 appears in the file, and the Milestone 320 bullet records the tree as resolving `tokio 1.53.3` when it now resolves `tokio 1.54.1`. | Medium | **discharged** | The Milestone 340 and 341 entries and the corrected `tokio 1.54.1` figure are in `CHANGELOG.md` (commit `15319e1`), under the heading `## 0.5.2 — published 2026-12-09 (Plans 320–341)`. Plan 305 set the precedent: the changelog describes what changes. |
 | F10 | **The Milestone 338 condition status is stale.** Its closure record and both registry rows still read "conditionally closed" even though PR #11 merged and CI on the merge SHA was green. | Low | **discharged** | The additive §11 discharge block was added to Milestone 338's closure record (commit `946dcb7`) naming CI run `48313363393` and Advisory scan run `48313414585`. The existing record was not rewritten: its Status line and §8 table still read "conditionally closed", while the live registry rows were moved to closed. |
 | F11 | **No ref or CI gate on the release dispatch.** `release.yml` is dispatchable from any branch; the preflight records the SHA but nothing asserts it is on `main` or that routine CI was green on it. The procedure's step 2 ("verify the working tree is clean and routine CI is green") is a human check with no mechanical counterpart. | Low | open | Add a preflight assertion that the SHA is an ancestor of `main` in a corrective pass. The soak workflow already enforces the analogous "commit must equal the release run head SHA" rule. |
-| F12 | **The free-threaded contention evidence binds to the rehearsal aggregate, not to the published archive bytes.** The soak consumed the `publish_target: none` aggregate of run `48320443284`; the publish run `48351654894` then **rebuilt** the wheel set from the same source SHA `9053f4b`, and the wheel build is not byte-reproducible. Measured (§4.6.6): on Linux x86_64 and macOS arm64 the 18 archive entries differ in only two — the embedded CycloneDX SBOM (a fresh `serialNumber` and `metadata.timestamp`) and the `RECORD` derived from it — so the soaked **payload** is byte-identical to the published wheel; on Windows x86_64 the native `.pyd` additionally differs by 24 bytes of PE COFF build stamp out of 3,120,128, with identical size and identical code. | Medium | open — **not a publication blocker** | The published wheels are the correct build of `9053f4b`, and all three free-threaded post-publish smoke lanes installed and ran the **published** wheels from PyPI. For the next line, make the procedure consume the publish run's own aggregate, or make the build reproducible (`SOURCE_DATE_EPOCH`, a fixed SBOM serial), so a contention record names the artifact a consumer installs. |
-| F13 | **The macOS arm64 post-publish smoke lane could not acquire a hosted runner.** The `Post-publish smoke: macOS arm64 (CPython 3.11)` lane of run `48351654894` was cancelled on attempts 1 and 2 after the 15-minute runner-acquisition timeout with `runner_name: null` and `steps: []`, and remained queued on attempt 3. GitHub-hosted `macos-latest` arm64 capacity is exhausted on this repository. The same run's macOS arm64 **build** lanes and its macOS arm64 **free-threaded** post-publish smoke lane succeeded, so the capacity is intermittent. `macos-14` does not provision for this repository (the Plan 334 note in `release/wheel-matrix.toml`). | Low | open | Re-dispatch the lane, or qualify it locally with `scripts/qualify-python-wheel-target.sh`. The unproven surface is narrow: the published `cp311-abi3` macOS arm64 wheel's install-and-serve path. |
+| F12 | **The free-threaded contention evidence binds to the rehearsal aggregate, not to the published archive bytes.** The soak consumed the `publish_target: none` aggregate of run `48320443284`; the publish run `48351654894` then **rebuilt** the wheel set from the same source SHA `9053f4b`, and the wheel build is not byte-reproducible. Measured (§4.6.7): on Linux x86_64 and macOS arm64 the 18 archive entries differ in only two — the embedded CycloneDX SBOM (a fresh `serialNumber` and `metadata.timestamp`) and the `RECORD` derived from it — so the soaked **payload** is byte-identical to the published wheel; on Windows x86_64 the native `.pyd` additionally differs by 24 bytes of PE COFF build stamp out of 3,120,128, with identical size and identical code. | Medium | open — **not a publication blocker** | The published wheels are the correct build of `9053f4b`, and all three free-threaded post-publish smoke lanes installed and ran the **published** wheels from PyPI. For the next line, make the procedure consume the publish run's own aggregate, or make the build reproducible (`SOURCE_DATE_EPOCH`, a fixed SBOM serial), so a contention record names the artifact a consumer installs. |
+| F13 | **The macOS arm64 post-publish smoke lane could not acquire a hosted runner.** The `Post-publish smoke: macOS arm64 (CPython 3.11)` lane of run `48351654894` was cancelled on attempts 1 and 2 after the 15-minute runner-acquisition timeout with `runner_name: null` and `steps: []`, and remained queued on attempt 3. GitHub-hosted `macos-latest` arm64 capacity is exhausted on this repository. The same run's macOS arm64 **build** lanes and its macOS arm64 **free-threaded** post-publish smoke lane succeeded, so the capacity is intermittent. `macos-14` does not provision for this repository (the Plan 334 note in `release/wheel-matrix.toml`). | Low | **discharged** | Re-dispatched: the lane was cancelled on attempts 1, 2, and 3 for hosted-runner capacity (`runner_name: null`, `steps: []`) and **succeeded on attempt 4** on runner `GitHub Actions 1000098346`. The run's overall conclusion is `success` with all thirteen post-publish smoke lanes green. The procedure gap that lets a lane sit unassigned for 15 minutes is unchanged and belongs with the F4 corrective pass. |
 
 ### Severity summary
 
@@ -530,8 +542,8 @@ Informational).
 - **Medium:** F4, F5, F9, F12 — F9 is discharged; F4 and F5 are
   procedure-text gaps this release covers operationally; F12 is a new
   evidence-binding finding the publication exposed.
-- **Low:** F7, F8, F10, F11, F13 — none blocks the publication. F10 is
-  discharged; F13 is the outstanding macOS arm64 post-publish smoke lane.
+- **Low:** F7, F8, F10, F11, F13 — none blocks the publication. F10 and F13
+  are discharged; F7, F8, and F11 are open procedure-text or hygiene items.
 - **Informational:** F6 — verified and executed.
 
 ## 8. Recommendation
@@ -549,15 +561,15 @@ live registries.
   (`48317115001`) are green on the release baseline `9053f4b`.
 - The release aggregate (`48320443284`) and the free-threaded soak
   (`48327130770`) are green.
-- Twelve of the thirteen post-publish smoke lanes are green, including all
-  three free-threaded GIL-free assertions; the macOS arm64 (CPython 3.11)
-  lane is outstanding for a recorded hosted-runner capacity reason (F13).
+- All thirteen post-publish smoke lanes are green on the **published**
+  wheels, including the three free-threaded GIL-free assertions; the macOS
+  arm64 lane needed four attempts for hosted-runner capacity (F13).
 - Six registry-only consumer fixtures resolve and build against the live
   registry (§4.6.4).
 - The annotated tag `v0.5.2` and the GitHub Release "0.5.2 release line"
   exist (§4.6.5).
 
-Three items remain open and belong to a **separate corrective pass**, per
+Two items remain open and belong to a **separate corrective pass**, per
 `plans/003-planning-process.md` §7:
 
 1. **F12 (Medium)** — the free-threaded contention evidence binds to the
@@ -566,11 +578,10 @@ Three items remain open and belong to a **separate corrective pass**, per
    the publish run's own aggregate, or the build should be made
    reproducible (`SOURCE_DATE_EPOCH`, a fixed SBOM serial), so a
    contention record names the artifact a consumer actually installs.
-2. **F13 (Low)** — the macOS arm64 post-publish smoke lane is blocked by
-   GitHub-hosted macOS arm64 runner capacity. Re-dispatch it, or qualify
-   that lane locally with `scripts/qualify-python-wheel-target.sh`.
-3. **F4, F5, F7, F8, F11** — the procedure-text and hygiene findings the
-   publication deliberately did not fold in.
+2. **F4, F5, F7, F8, F11** — the procedure-text and hygiene findings the
+   publication deliberately did not fold in, plus the absence of a
+   runner-capacity guard that let a smoke lane sit unassigned for 15
+   minutes (F13's underlying cause).
 
 No version, manifest requirement, source, public API, capability,
 feature-gate, or support tier changed. No dependency was added or

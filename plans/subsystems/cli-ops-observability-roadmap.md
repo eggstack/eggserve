@@ -578,7 +578,7 @@ first PyPI upload of the Stable `cp314-cp314t` family. Exact-SHA CI
 `48317096590` and Advisory scan `48317115001` are green on that SHA;
 release aggregate `48320443284` and free-threaded soak `48327130770` are
 green; publish run `48351654894` uploaded the wheel after the protected
-`pypi` environment approval, with 12 of its 13 post-publish smoke lanes
+`pypi` environment approval, with all 13 of its post-publish smoke lanes
 green including all three free-threaded GIL-free assertions; six
 registry-only consumer proofs are green; the annotated tag `v0.5.2` and
 the GitHub Release "0.5.2 release line" exist.
@@ -589,9 +589,11 @@ F10 are discharged by the publication. F4, F5, F7, F8, and F11 remain
 procedure-text or hygiene items for a corrective pass. F12 (Medium)
 records that the contention evidence binds to the rehearsal aggregate
 rather than the published archive bytes, because the wheel build is not
-byte-reproducible; F13 (Low) records that the macOS arm64 post-publish
-smoke lane could not acquire a GitHub-hosted macOS arm64 runner. Neither
-blocks the published line. Closure:
+byte-reproducible; F13 (Low) records the macOS arm64 post-publish smoke
+lane's hosted-runner capacity problem — it was cancelled on attempts 1, 2,
+and 3 and succeeded on attempt 4, so it is discharged. Only F12 remains
+open among the publication findings, and it does not block the published
+line. Closure:
 `plans/closure/cli-ops-observability/342-0-5-2-patch-line-publication.md`.
 
 ## 8. Cross-cutting requirements
