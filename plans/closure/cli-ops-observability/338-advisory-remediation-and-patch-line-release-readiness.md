@@ -156,3 +156,34 @@ Everything else in this record stands: the advisory remediation, the
 `eggnet-tls = "0.2.6"` floor, the leaf crate versions, the publication runbook,
 and the named condition in §8. See
 `plans/closure/python-facade/339-pypi-version-marches-server.md`.
+
+## 11. Discharge — the named condition of §8 (Plan 342, 2026-12-09)
+
+This record is not rewritten. Its Status line and §8's table still read
+"conditionally closed"; the condition named there is discharged by the
+merged-commit remote evidence below, and the discharge is additive.
+
+| Half of the condition | Evidence | Result |
+|---|---|---|
+| `supply-chain` green on the merge SHA | CI run `48313363393` on `be51293` (the merge of PR #14, on merged `main`): `rust`, `supply-chain`, `python`, `python-free-threaded`, `platform-compile (windows-latest)`, and `platform-compile (macos-latest)` all `success` | met |
+| A green Advisory scan against merged `main` | Advisory scan run `48313414585` on `be51293`, event `workflow_dispatch` — `success` | met, as a dispatch substitute |
+
+**The scheduled scan had never run against merged `main`.** The two latest
+`schedule` runs (`48119875147`, `47888569625`) failed against the
+pre-merge `main` `e6843eb`, and the only green scan before this was a
+`workflow_dispatch` on the Milestone 338 branch commit `b7469bd`. Plan
+342's work package B accepts a `workflow_dispatch` of
+`.github/workflows/advisory-scan.yml` on merged `main` as a substitute and
+records it as such: the workflow runs the same pinned audit/deny gates over
+both distributed lockfiles on either event.
+
+**What the discharge covers.** PR #11 (Milestone 338) merged as `ea66793`,
+and CI run `48306481493` on that SHA is `success`. Milestones 339–341
+then changed the tree, and the merge of PR #14 (`be51293`) carried those
+changes plus Plan 342's registration and its changelog corrections. Both
+merged SHAs are green on the `supply-chain` job and on the Advisory scan,
+so the condition named in §8 and restated in §9 is discharged.
+
+**What it does not cover.** This discharge is evidence only. It publishes
+nothing, tags nothing, and releases nothing: the `0.5.2` patch line remains
+unpublished, and Milestone 342 owns that publication.
