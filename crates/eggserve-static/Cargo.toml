@@ -21,7 +21,7 @@ python-bindings-internal = []
 eggserve-primitives = { path = "../eggserve-primitives", version = "0.2.4" }
 eggserve-server = { path = "../eggserve-server", version = "0.5.2" }
 httpdate = { workspace = true }
-phf = { version = "0.11", features = ["macros"] }
+phf = { version = "0.14", features = ["macros"] }
 
 [target.'cfg(unix)'.dependencies]
 rustix = { workspace = true, features = ["fs", "net"] }
