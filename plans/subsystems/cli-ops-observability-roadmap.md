@@ -1,6 +1,6 @@
 # CLI, Ops, and Observability Roadmap
 
-Status: active (312–319, 320, 323, 325, and 326 closed; 338 conditionally closed; 340 ready; 341 proposed)
+Status: active (312–319, 320, 323, 325, and 326 closed; 338 conditionally closed; 340 closed; 341 in progress)
 
 Long-term references:
 
@@ -470,6 +470,18 @@ denies, and the floor guard pass with no ignores; the MSRV 1.89 lanes, the
 full test suites, and the installed-wheel suite pass; `git diff` shows only
 lockfiles.
 
+Closed (2026-12-09): the applied set matched the recorded dry runs exactly
+(26 root, 8 wheel, 8 fuzz), shared identities align, and the post-apply dry
+runs offer nothing further inside a declared requirement except the four
+Milestone 341 packages and two parent-constrained transitives. One recorded
+deviation: `rustls 0.23.48` deprecates the *ring* default provider, which
+would fail the `-D warnings` clippy lane, so the lockfile commit is followed
+by an independently revertable commit carrying a scoped
+`#[allow(deprecated)]` at the two production sites and the fixtures that
+install the process default. The policy rule is recorded in
+`docs/dependency-policy.md`. Closure:
+`plans/closure/cli-ops-observability/340-compatible-dependency-refresh.md`.
+
 ### Milestone 341 — Breaking dependency upgrades
 
 Class: infrastructure (with four owning-subsystem contracts)
@@ -581,5 +593,5 @@ changing any resolved version.
 | 325 | closed | `plans/implementation/cli-ops-observability/325-compatible-dependency-refresh-and-tool-pins.md` | `plans/closure/cli-ops-observability/325-compatible-dependency-refresh-and-tool-pins.md` | Closed: all three latest-compatible lockfiles are refreshed, shared package identities align, and post-update dry runs offer zero further updates. Both audit tools are current and the end-to-end supply-chain script passes. Floors, MSRV 1.89, and first-party feature activations remain intact; upstream transitive tree differences and the macOS wrapper skip limitation are recorded in the closure. No source/API/behavior change, publication, or version bump. |
 | 326 | closed | `plans/implementation/cli-ops-observability/326-public-bind-acknowledgment-hardening.md` | `plans/closure/cli-ops-observability/326-public-bind-acknowledgment-hardening.md` | CLI/Python gate requires `--public`/`public=True` for any non-loopback bind; docs corrected; `HTTPServer` constructor address remains intent. Originally allocated 320 on the feature branch before the post-audit batch claimed that number. |
 | 338 | conditionally closed | `plans/implementation/cli-ops-observability/338-advisory-remediation-and-patch-line-release-readiness.md` | `plans/closure/cli-ops-observability/338-advisory-remediation-and-patch-line-release-readiness.md` | `serde_json 1.0.154` advisories (RUSTSEC-2026-0659/-0649/-0650) fail the supply-chain job and the daily Advisory scan; `pin-project-lite 0.2.17` is yanked. The readiness review also found `eggnet-tls 0.2.5` unpublished (crates.io has `0.2.0`) and no `cp314t` wheel on PyPI. Release-ready only; no publish. |
-| 340 | ready | `plans/implementation/cli-ops-observability/340-compatible-dependency-refresh.md` | `plans/closure/cli-ops-observability/340-compatible-dependency-refresh.md` | Three closures behind (26/8/8 compatible updates available); lockfile-only refresh in the Plan 325 shape; the four breaking upgrades stay deferred; two requirement-blocked transitives recorded as not actionable. |
+| 340 | closed | `plans/implementation/cli-ops-observability/340-compatible-dependency-refresh.md` | `plans/closure/cli-ops-observability/340-compatible-dependency-refresh.md` | Three closures were behind (26/8/8 compatible updates). Closed in `194d5e5` with the exact set the dry runs recorded, shared identities aligned, floors and MSRV 1.89 intact, and every gate green. Recorded deviation in `3802494`: `rustls 0.23.48` deprecates the *ring* default provider, so the production sites and the fixtures that install the process default carry a scoped `#[allow(deprecated)]` and `docs/dependency-policy.md` states the rule. The four breaking upgrades stay deferred to 341; two parent-constrained transitives are recorded as not actionable. |
 | 341 | proposed | `plans/implementation/cli-ops-observability/341-breaking-dependency-upgrades.md` | `plans/closure/cli-ops-observability/341-breaking-dependency-upgrades.md` | The four upgrades 325 deferred, as four independent work packages; every candidate is MSRV-compatible; readiness waits on enumerating the breaking surfaces and on 340. |

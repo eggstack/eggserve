@@ -1,6 +1,14 @@
 # CLI, ops, and observability Milestone 340 — Compatible dependency refresh
 
-Status: ready (not started)
+Status: implemented (closure:
+`plans/closure/cli-ops-observability/340-compatible-dependency-refresh.md`,
+closed)
+
+Recorded deviation: the refresh resolves `rustls 0.23.48`, which deprecates
+`crypto::ring::default_provider()` and therefore breaks the `-D warnings`
+clippy lane. The "lockfile-only" acceptance is met by the lockfile commit
+alone; a second, independently revertable commit adds the scoped
+`#[allow(deprecated)]` the deprecation requires. See closure §4.
 
 Repository baseline: `feb32b0` (`main`, merge of PR #11), clean worktree. The
 dependency state is unchanged by Milestone 339, which touched no lockfile
