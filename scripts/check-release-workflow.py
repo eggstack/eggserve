@@ -12,7 +12,11 @@ rules without executing the release graph:
 - `--compatibility` travels separately in the maturin args;
 - QEMU lanes have explicit `docker/setup-qemu-action` setup (build + post);
 - QEMU/Alpine executions use `sh -c`, never `bash -c` in minimal images;
-- CPython 3.15 lanes enable prerelease resolution until final is available;
+- CPython 3.15 lanes do not request prerelease resolution (final 3.15
+  resolves; the Plan 268 Track F workaround was removed in Plan 343);
+- the `preflight` job asserts the release commit is an ancestor of `main`
+  (Plan 343, F11: a dispatch from a commit `main` does not contain must
+  fail before any wheel is built);
 - the build job pins `MACOSX_DEPLOYMENT_TARGET` to the matrix policy
   (`11.0`; maturin otherwise defaults x86_64 to 10.12);
 - both publish jobs exclude the evidence `dist/MANIFEST` from the twine
@@ -231,13 +235,47 @@ def check_workflow(text: str) -> list[str]:
     if re.search(r'"\$IMAGE"\s*\n\s*bash -c', text):
         errors.append("post-publish QEMU lane must use `sh -c`, not `bash -c`")
 
-    # --- Track F: 3.15 prerelease resolution ---
-    # Any lane requesting 3.15 must enable allow-prereleases until final.
-    if '"3.15"' in text and "allow-prereleases" not in text:
+    # --- Track F: 3.15 prerelease resolution (Plan 343, F8: removed) ---
+    # Final CPython 3.15 resolves from the pinned setup-python action, so
+    # the allow-prereleases workaround is gone. The guard is inverted: a
+    # lane that silently accepts a 3.15 release candidate again is the
+    # regression this check now catches.
+    if re.search(r"(?m)^\s*allow-prereleases\s*:", text):
         errors.append(
-            "workflow requests CPython 3.15 without allow-prereleases "
-            "(Track F: prerelease resolution required until final)"
+            "workflow still enables allow-prereleases; final CPython 3.15 "
+            "resolves without prerelease resolution (Plan 343, F8: the "
+            "flag was removed once final 3.15 resolved)"
         )
+
+    # --- Plan 343 (F11): the release commit must be an ancestor of main ---
+    # The release workflow is dispatchable from any ref, so without a
+    # mechanical gate a dispatch from an unreleased branch publishes bytes
+    # `main` never contained. The preflight asserts the relation before any
+    # build runs.
+    preflight_match = re.search(
+        r"(?m)^\s{2}preflight:\n((?:.*\n)*?)(?=^\s{2}\w+:|\Z)", text
+    )
+    if preflight_match is None:
+        errors.append("preflight job not found")
+    else:
+        preflight_text = preflight_match.group(1)
+        if "fetch-depth: 0" not in preflight_text:
+            errors.append(
+                "preflight must check out the full history "
+                "(`fetch-depth: 0`) to compare the release commit "
+                "against main (Plan 343, F11)"
+            )
+        if "git merge-base --is-ancestor" not in preflight_text:
+            errors.append(
+                "preflight must assert that the release commit is an "
+                "ancestor of main (`git merge-base --is-ancestor`, "
+                "Plan 343, F11)"
+            )
+        if "origin/main" not in preflight_text:
+            errors.append(
+                "the preflight ancestor assertion must compare against "
+                "`origin/main` (Plan 343, F11)"
+            )
 
     # --- Plan 269 Track F: macOS deployment-target pin ---
     # The wheel matrix declares macosx_11_0_* platform tags, but maturin
@@ -410,6 +448,28 @@ def cmd_self_test() -> int:
         False,
         "must not grep a manifest",
     )
+    check(
+        "reintroduced prerelease resolution fails",
+        real.replace(
+            'python-version: "3.11"',
+            'python-version: "3.11"\n          allow-prereleases: true',
+            1,
+        ),
+        False,
+        "allow-prereleases",
+    )
+    check(
+        "ancestor assertion removal fails",
+        real.replace("git merge-base --is-ancestor", "true"),
+        False,
+        "ancestor of main",
+    )
+    check(
+        "shallow preflight checkout fails",
+        real.replace("fetch-depth: 0", "fetch-depth: 1"),
+        False,
+        "full history",
+    )
     return 1 if failures else 0
 
 
@@ -436,7 +496,8 @@ def main(argv: list[str] | None = None) -> int:
     print("  no continue-on-error on required lanes")
     print("  manylinux baseline vs --compatibility policy split")
     print("  explicit QEMU setup + sh (not bash) in minimal images")
-    print("  3.15 prerelease resolution present")
+    print("  no 3.15 prerelease resolution (final 3.15 resolves)")
+    print("  release commit asserted to be an ancestor of main")
     print('  MACOSX_DEPLOYMENT_TARGET "11.0" pinned')
     print("  evidence MANIFEST excluded from twine upload set")
     print("  matrix-owned interpreter/setup-python + free-threaded GIL gate")

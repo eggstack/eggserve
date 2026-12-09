@@ -1,5 +1,23 @@
 # Changelog
 
+## Unreleased
+
+- **Corrective release procedure, packaging parity, and dependency floors
+  (Plan 343).** The five procedure and hygiene findings Milestone 342's
+  readiness review left open are discharged. The release procedure now
+  names the `publish_target: none` rehearsal, the free-threaded
+  contention soak bound to the **publication** run's aggregate — so a
+  contention record names the bytes a consumer installs — and the
+  ancestor-of-main dispatch gate, which the release workflow's `preflight`
+  job now asserts mechanically before any build. The stale CPython 3.15
+  prerelease workaround is removed (final 3.15 resolves without it) and
+  the workflow guard now fails if the flag returns. Every `eggserve-h3`
+  requirement states the h3 crate's published `0.5.2`, guarded by a new
+  topology rule. The wheel's PyPI description is now the GitHub README,
+  byte for byte, gated by the release preflight. No publication, no
+  version bump, and no product-surface change; the description and the
+  corrected h3 floor ship with the next release line.
+
 ## 0.5.2 — published 2026-12-09 (Plans 320–341)
 
 Published on 2026-12-09 by Plan 342. The Rust line is `server`/`static`/`h3`/

@@ -1,5 +1,10 @@
 # CLI, ops, and observability Milestone 342 — 0.5.2 patch-line publication
 
+> **Correction — Milestone 343 (2026-12-09).** The procedure corrections
+> this plan declined to apply (§8) were applied by the corrective pass
+> `plans/implementation/cli-ops-observability/343-corrective-release-procedure-and-packaging-parity.md`,
+> which discharges F4, F5, F7, F8, and F11. This plan's text is not
+> rewritten.
 Status: active (work package A, the readiness review, is executed; the
 publication half is a manual maintainer operation that has **not** been
 performed and remains in progress. The milestone's closure record,

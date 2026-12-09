@@ -386,6 +386,9 @@ def main() -> int:
     if check_plan318_rustls_floor() != 0:
         return 1
 
+    if check_plan343_h3_floor() != 0:
+        return 1
+
     if check_plan247_leaf_surfaces() != 0:
         return 1
 
@@ -1241,6 +1244,81 @@ def check_plan318_rustls_floor() -> int:
                 return 1
 
     return 0
+
+
+def check_plan343_h3_floor() -> int:
+    """Enforce that every `eggserve-h3` requirement states the published
+    version of the h3 crate (Plan 343, F7).
+
+    Milestone 342's readiness review found `eggserve-core` and
+    `eggserve-bin` requiring `eggserve-h3 = "0.5.0"` while the h3 crate
+    publishes as `0.5.2`. The skew is caret-compatible, so `cargo publish`
+    accepts it and a consumer still resolves the current h3 — but the
+    stated floor is wrong. It advertises a version the tree no longer
+    publishes, and it drifts away from every other intra-workspace floor,
+    which Milestone 338 raised to the published version. A floor nobody
+    checks is a floor that silently regresses, so this check fails if the
+    requirement and the crate's own version ever disagree again.
+    """
+    import tomllib
+
+    repo = Path(__file__).resolve().parent.parent
+
+    def package_version(path: Path) -> str | None:
+        try:
+            with open(path, "rb") as handle:
+                data = tomllib.load(handle)
+        except (OSError, tomllib.TOMLDecodeError):
+            return None
+        version = data.get("package", {}).get("version")
+        return version if isinstance(version, str) else None
+
+    h3_manifest = repo / "crates" / "eggserve-h3" / "Cargo.toml"
+    h3_version = package_version(h3_manifest)
+    if h3_version is None:
+        print(
+            "crates/eggserve-h3/Cargo.toml has no readable [package] "
+            "version (Plan 343, F7)",
+            file=sys.stderr,
+        )
+        return 1
+
+    dependents = (
+        repo / "crates" / "eggserve-core" / "Cargo.toml",
+        repo / "crates" / "eggserve-bin" / "Cargo.toml",
+    )
+    errors = 0
+    for manifest in dependents:
+        try:
+            with open(manifest, "rb") as handle:
+                data = tomllib.load(handle)
+        except (OSError, tomllib.TOMLDecodeError) as exc:
+            print(
+                f"{manifest.relative_to(repo)} is unreadable: {exc}",
+                file=sys.stderr,
+            )
+            errors += 1
+            continue
+        dependency = data.get("dependencies", {}).get("eggserve-h3")
+        if not isinstance(dependency, dict):
+            print(
+                f"{manifest.relative_to(repo)} declares no eggserve-h3 "
+                "dependency (Plan 343, F7: the H3 floor must be stated)",
+                file=sys.stderr,
+            )
+            errors += 1
+            continue
+        stated = dependency.get("version")
+        if stated != h3_version:
+            print(
+                f"{manifest.relative_to(repo)} requires eggserve-h3 "
+                f"{stated!r}, but the crate publishes as {h3_version!r} "
+                "(Plan 343, F7: an intra-workspace floor must state the "
+                "published version)",
+                file=sys.stderr,
+            )
+            errors += 1
+    return 1 if errors else 0
 
 
 def check_plan317_corpus_seed_hygiene() -> int:
@@ -4153,6 +4231,46 @@ def run_self_tests() -> int:
             check_plan318_rustls_floor() == 1,
         )
 
+    # 11b. Plan 343 (F7): an intra-workspace `eggserve-h3` requirement must
+    #     state the published version of the h3 crate.
+    def make_343(root: Path, core_version: str = "0.5.2") -> None:
+        write(
+            root,
+            "crates/eggserve-h3/Cargo.toml",
+            '[package]\nname = "eggserve-h3"\nversion = "0.5.2"\n',
+        )
+        write(
+            root,
+            "crates/eggserve-core/Cargo.toml",
+            "[dependencies]\n"
+            'eggserve-h3 = { path = "../eggserve-h3", version = '
+            f'"{core_version}", optional = true }}\n',
+        )
+        write(
+            root,
+            "crates/eggserve-bin/Cargo.toml",
+            "[dependencies]\n"
+            'eggserve-h3 = { path = "../eggserve-h3", version = "0.5.2", '
+            "optional = true }\n",
+        )
+
+    with fake_repo() as root:
+        make_343(root)
+        check("plan343-good", check_plan343_h3_floor() == 0)
+
+        make_343(root, core_version="0.5.0")
+        check(
+            "plan343-stale-h3-floor-regressed",
+            check_plan343_h3_floor() == 1,
+        )
+
+        make_343(root)
+        (root / "crates/eggserve-h3/Cargo.toml").unlink()
+        check(
+            "plan343-missing-h3-manifest",
+            check_plan343_h3_floor() == 1,
+        )
+
     # 12. Live-tree positives: the real repository still passes.
     globals()["__file__"] = saved_file
     check("live-plan249", check_plan249_h1_authority() == 0)
@@ -4167,6 +4285,7 @@ def run_self_tests() -> int:
     check("live-plan316", check_plan316_directory_buffer_layout() == 0)
     check("live-plan317", check_plan317_corpus_seed_hygiene() == 0)
     check("live-plan318", check_plan318_rustls_floor() == 0)
+    check("live-plan343", check_plan343_h3_floor() == 0)
     globals()["__file__"] = saved_file
 
     if failures:

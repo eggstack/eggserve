@@ -21,6 +21,20 @@ pip install eggserve          # Python library + CLI (CPython 3.11+)
 cargo install --path crates/eggserve-bin   # CLI from source
 ```
 
+### Python wheel
+
+The published wheel supports CPython 3.11+ with the stable ABI
+(`abi3-py311`) and ships an extension-backed `eggserve` CLI entry point.
+It does not bundle a second standalone executable.
+
+To build the wheel from source:
+
+```sh
+pip install maturin
+cd crates/eggserve-python
+maturin build --release --interpreter python3.11 -o dist
+```
+
 ## Quick start
 
 ### CLI

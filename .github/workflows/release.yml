@@ -35,6 +35,22 @@ jobs:
       matrix: ${{ steps.matrix.outputs.matrix }}
     steps:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+        with:
+          # Plan 343 (F11): the ancestor assertion below compares the release
+          # commit against main, so the preflight needs the full history.
+          fetch-depth: 0
+      - name: Assert the release commit is an ancestor of main
+        shell: bash
+        run: |
+          set -euo pipefail
+          head_sha="$(git rev-parse HEAD)"
+          git fetch --no-tags origin +refs/heads/main:refs/remotes/origin/main
+          if ! git merge-base --is-ancestor "$head_sha" origin/main; then
+            echo "release commit $head_sha is not an ancestor of origin/main" >&2
+            echo "the release workflow may only publish a commit main contains" >&2
+            exit 1
+          fi
+          echo "release commit $head_sha is an ancestor of origin/main"
       - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
         with:
           python-version: "3.11"
@@ -181,10 +197,10 @@ jobs:
     # binary-only resolution on every supported CPython minor.
     # Plan 333: this lane stays GIL-only; the free-threaded family has its own
     # install/import assertion in the build job and never enters this proof.
-    # Plan 268 Track F: until final CPython 3.15 is available through the
-    # pinned setup-python action, 3.15 lanes resolve 3.15 RC builds via
-    # allow-prereleases. Remove once final 3.15 resolves without it, and
-    # record the exact interpreter in evidence (see install step below).
+    # Plan 343 (F8): final CPython 3.15 resolves from the pinned
+    # setup-python action without prerelease resolution, so the 3.15 lanes no
+    # longer request allow-prereleases. The exact interpreter is still
+    # recorded in evidence (see install step below).
     name: "ABI proof (CPython ${{ matrix.python-version }})"
     needs: [preflight, build]
     runs-on: ubuntu-latest
@@ -200,7 +216,6 @@ jobs:
       - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
         with:
           python-version: ${{ matrix.python-version }}
-          allow-prereleases: true
       - name: Download representative wheel artifact
         uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
@@ -228,8 +243,8 @@ jobs:
     # installed here; the musllinux wheel belongs to qualify-aarch64-musl
     # (a musllinux install on glibc Ubuntu is not qualification).
     # Endpoint coverage uses both ends of the supported CPython range
-    # (3.11 minimum, 3.15 maximum per Plan 266; 3.15 via prerelease until
-    # final per Track F).
+    # (3.11 minimum, 3.15 maximum per Plan 266; final 3.15 resolves without
+    # prerelease resolution per Plan 343).
     name: "Native AArch64 glibc (CPython ${{ matrix.python-version }})"
     needs: [preflight, build]
     runs-on: ubuntu-24.04-arm
@@ -245,7 +260,6 @@ jobs:
       - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
         with:
           python-version: ${{ matrix.python-version }}
-          allow-prereleases: true
       - name: Record native evidence
         shell: bash
         run: |
@@ -449,8 +463,8 @@ jobs:
   post-publish:
     # Plan 264 Track E + Plan 266 Track F + Plan 268 Tracks C/D/F: binary-only
     # install smoke across the published matrix, including both ends of the
-    # CPython range (3.11 minimum, 3.15 maximum; 3.15 via prerelease until
-    # final) on the representative host. ARMv7 lanes execute under a matching
+    # CPython range (3.11 minimum, 3.15 maximum) on the representative host.
+    # ARMv7 lanes execute under a matching
     # ARMv7 userspace via QEMU with explicit binfmt setup (never rely on
     # runner-global state). AArch64 musl uses the native ARM64 Alpine pattern.
     # Alpine/QEMU lanes use `sh -c` (minimal images may lack bash) and run
@@ -532,9 +546,6 @@ jobs:
         if: matrix.mode == 'native'
         with:
           python-version: ${{ matrix.python-version }}
-          # Plan 268 Track F: 3.15 prerelease resolution until final is
-          # available via the pinned action. Remove once final resolves.
-          allow-prereleases: true
       - name: Install from index (native, binary-only)
         if: matrix.mode == 'native'
         shell: bash

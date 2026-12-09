@@ -66,17 +66,47 @@ protect an already-completed upload.
    `Cargo.toml`, and `pyproject.toml` (all must agree). Keep the excluded
    Python crate `[profile.dist]` exactly equal to the workspace profile;
    `scripts/check-python-release-metadata.py` is the cheap preflight for both.
-2. Verify the working tree is clean and routine CI is green.
+2. Verify the working tree is clean and routine CI is green **on the
+   release commit**. The release commit must be an ancestor of `main`: the
+   release workflow's `preflight` job asserts this mechanically with
+   `git merge-base --is-ancestor`, so a dispatch from a commit `main` does
+   not contain fails before any wheel is built (Plan 343, F11).
 3. Run `bash scripts/install-cargo-tools.sh` followed by
    `bash scripts/check-supply-chain.sh`; the workflow preflight repeats both
    checks for the root and excluded Python lockfiles.
 4. Run the release preflight locally or rely on the workflow preflight job.
-5. Manually dispatch the release workflow for the intended commit.
-6. Inspect the build matrix results and aggregate manifest.
-7. Approve the `pypi` environment only after all required wheels are present.
-8. Confirm the publication job succeeds.
-9. Review post-publication binary-only smoke checks.
-10. Optionally create and push a repository tag.
+5. **Rehearse the release without publishing.** Dispatch the workflow with
+   `publish_target: none` and let it finish. The rehearsal builds all 13
+   required wheels on 10 platform tags and exercises every build and
+   qualification gate without uploading anything. Record the run id; its
+   aggregate is *rehearsal* evidence and is not the published artifact set
+   (Plan 343, F5).
+6. **Dispatch the publication run** for the same commit with
+   `publish_target: pypi`, and wait for the `aggregate` job to report the
+   13 required entries. The publish job stays blocked until the protected
+   `pypi` environment is approved, so the aggregate is complete while the
+   run waits.
+7. **Run the free-threaded contention soak against the publication run's
+   aggregate** — not the rehearsal's:
+
+   ```sh
+   gh workflow run free-threaded-soak.yml \
+     -f release_run_id=<publication-run-id> \
+     -f commit=<release-commit-sha>
+   ```
+
+   The soak downloads that run's `release-wheel-set` artifact, so each
+   per-target record names the exact `cp314-cp314t` wheel the publication
+   uploads — the bytes a consumer installs (Plan 343, F4). Re-dispatch the
+   soak if the artifact download reports that the run has not produced it
+   yet; a cancelled lane is a hosted-runner capacity condition and needs a
+   re-dispatch, not a waiver.
+8. Approve the `pypi` environment only after the aggregate reports the 13
+   required entries **and** the three free-threaded soak records are green
+   (`qualified: true`, `problems: []`).
+9. Confirm the publication job succeeds.
+10. Review post-publication binary-only smoke checks.
+11. Optionally create and push a repository tag.
 
 ### Stable Rust API version selection
 
@@ -279,17 +309,17 @@ built bytes: the `abi-proof` job downloads the Linux x86_64 wheel artifact
 and installs it with `--only-binary=:all:` on CPython 3.11, 3.12, 3.13,
 3.14, and 3.15, running import, CLI/module help, `scripts/release_smoke.py`,
 and the compact native fixture (`scripts/abi_smoke.py`) on each, recording
-the wheel filename and interpreter version. Until final CPython 3.15 is
-available through the pinned setup-python action, the 3.15 lanes (abi-proof,
-AArch64 glibc, and post-publish max) resolve 3.15 RC builds via
-`allow-prereleases: true`; remove once final 3.15 resolves without it
-(Plan 268 Track F).
+the wheel filename and interpreter version. Final CPython 3.15 resolves
+from the pinned setup-python action without prerelease resolution, so the
+3.15 lanes (abi-proof, AArch64 glibc, and post-publish max) no longer
+request `allow-prereleases`; the flag was removed in Plan 343 (F8) and
+`scripts/check-release-workflow.py` now fails if it reappears.
 
 ### Architecture-aware qualification
 
 - Linux AArch64 glibc executes natively on the ARM64 hosted runner on both
-  CPython 3.11 (minimum) and CPython 3.15 (maximum, via prerelease until
-  final per Plan 268 Track F); only the `manylinux_2_17_aarch64` wheel is
+  CPython 3.11 (minimum) and CPython 3.15 (maximum); only the
+  `manylinux_2_17_aarch64` wheel is
   installed there (binary-only). A musllinux install on glibc Ubuntu is not
   qualification. This lane is the representative evidence for 64-bit
   Raspberry Pi and Le Potato-class userspaces (userspace/architecture claims
@@ -332,6 +362,17 @@ The aggregate step rejects the release if any required target is missing,
 duplicated, mis-tagged, undeclared, or a generic `linux_*` wheel, or if
 manylinux/musllinux families are conflated. Declared `candidate` targets
 never silently count as supported.
+
+### Free-threaded contention evidence
+
+The free-threaded contention soak is part of the release procedure, not an
+optional extra. It runs against the **publication run's** aggregate —
+after the `aggregate` job reports the 13 required entries and before the
+`pypi` environment is approved — so each per-target record names the exact
+`cp314-cp314t` wheel the publication uploads, which is the artifact a
+consumer installs. A record taken against the `publish_target: none`
+rehearsal describes a rebuild of the same source commit, not the published
+bytes, and the wheel build is not byte-reproducible.
 
 ## PyPI Trusted Publishing (OIDC)
 
