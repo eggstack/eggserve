@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased — pending `0.5.2` patch line (Plans 320–339)
+## Unreleased — pending `0.5.2` patch line (Plans 320–341)
 
 Nothing in this section is published. On 2026-12-08 the maintainer selected
 the patch line and the tree was prepared at `server`/`static`/`h3`/`core
@@ -20,6 +20,36 @@ most recently published line remains the corrective `0.5.0` set plus
   published artifact is renumbered (PyPI carries no `0.2.6`, so the next
   publication moves `0.2.5` → `0.5.2`), and there is no runtime, HTTP, TLS, or
   Python API change.
+
+- **Compatible dependency refresh (Plan 340).** The root, Python-wheel, and
+  fuzz lockfiles resolve the newest semver-compatible set again: 26 updates
+  in the workspace closure, 8 in the excluded Python closure, and 8 in the
+  fuzz closure, including the direct `rustls 0.23.46 → 0.23.48`,
+  `hyper 1.12.0 → 1.13.1`, `http 1.5.0 → 1.6.0`,
+  `bytes 1.12.1 → 1.12.2`, and `serde 1.0.229 → 1.0.230`. Shared package
+  identities stay aligned across the three lockfiles, the `rustls`
+  `0.23.46` caret floor and MSRV 1.89 are intact, and every candidate's
+  published `rust_version` is at or below the MSRV. `rustls 0.23.48`
+  deprecates the *ring* default provider, so the two production sites and
+  the fixtures that install the process default carry a scoped
+  `#[allow(deprecated)]` and `docs/dependency-policy.md` states the rule.
+  No manifest requirement, product version, public API, capability,
+  behavior, or support tier changed, and no release or version bump is
+  included.
+
+- **Breaking dependency upgrades (Plan 341).** The four upgrades the earlier
+  refresh deferred land as independently revertable packages:
+  `pyo3 0.29.3 → 0.30.1` (production, the wheel bridge),
+  `phf 0.11 → 0.14.0` (production, the single 55-entry `MIME_MAP` call
+  site), `rcgen 0.13.2 → 0.14.12` (dev only, the TLS fixtures), and
+  `tokio-tungstenite 0.26.2 → 0.30.0` (dev only, the tunnel-upgrade
+  fixture). Three needed no source change; `rcgen 0.14` needed only
+  `CertifiedKey::key_pair` → `signing_key`. The
+  `#[pymodule(gil_used = false)]` declaration, `abi3-py311`, both wheel
+  ABI families, and the byte-identical MIME behavior are preserved, the
+  production dependency graph stays ring-only and WebSocket-free, and
+  `generic-array` leaves the root closure. No dependency was added or
+  removed, and no public API, capability, or support tier changed.
 
 - **Free-threaded CPython 3.14t (Plans 333–334, 332; Stable).** The extension
   now states `#[pymodule(gil_used = false)]` explicitly and ships an additive
@@ -58,8 +88,9 @@ most recently published line remains the corrective `0.5.0` set plus
   no release or version bump is included.
 - **Advisory floors (Plan 320).** The lockfiles resolve `quinn-proto 0.11.19`
   (RUSTSEC-2026-0523, -0524), `quinn-udp 0.5.16` (RUSTSEC-2026-0538),
-  `rustix 1.1.6` (RUSTSEC-2026-0486), and `tokio 1.53.3`
-  (RUSTSEC-2026-0386). No dependency was added or removed and the H3
+  `rustix 1.1.6` (RUSTSEC-2026-0486), and `tokio 1.54.1`
+  (RUSTSEC-2026-0386; the floor the guard asserts is `1.53.3`, raised by
+  the later dependency refreshes). No dependency was added or removed and the H3
   protocol crates did not move. `scripts/check-advisory-floors.py` is a new
   offline guard (with `--self-test`) wired into `scripts/check-supply-chain.sh`
   and `scripts/verify.sh fast`. H3 remains experimental.
