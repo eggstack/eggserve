@@ -27,7 +27,7 @@ crates/eggserve-python/
 │   ├── test_body_smoke.py  # request body support validation
 │   ├── test_lifecycle_smoke.py # process lifecycle validation
 │   └── test_cli_smoke.py   # CLI help, native entry point
-└── README.md
+└── README.md            # byte-identical copy of the repository README (the wheel long_description)
 ```
 
 ### How it works

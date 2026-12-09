@@ -6,6 +6,7 @@ from __future__ import annotations
 import configparser
 import re
 import sys
+import tempfile
 import tomllib
 import zipfile
 from pathlib import Path
@@ -150,6 +151,76 @@ def wheel_family_errors(
     return errors
 
 
+def readme_parity_errors(
+    readme_value,
+    project_dir: Path,
+    root_readme: Path,
+) -> list[str]:
+    """Return violations of the PyPI/GitHub README-parity contract.
+
+    PyPI renders the wheel's `long_description`, and that description comes
+    from the `readme` file named in `pyproject.toml`. maturin refuses a
+    readme path outside the project root ("resolves outside allowed
+    metadata root"), so the crate carries a copy of the GitHub README and
+    this gate keeps the copy byte-identical with the original. A drifted
+    copy is exactly the failure this contract exists to prevent: a PyPI
+    page that documents something other than the repository.
+    """
+    errors: list[str] = []
+
+    if isinstance(readme_value, str):
+        target = project_dir / readme_value
+        content_type = None
+    elif isinstance(readme_value, dict):
+        if "content" in readme_value:
+            errors.append(
+                "pyproject `readme` must reference a file; inline content "
+                "cannot be kept byte-identical with the GitHub README"
+            )
+            return errors
+        file_name = readme_value.get("file")
+        content_type = readme_value.get("content-type")
+        if not isinstance(file_name, str):
+            errors.append("pyproject `readme` table must name a `file`")
+            return errors
+        target = project_dir / file_name
+    else:
+        errors.append(
+            f"pyproject `readme` must be a path or a table: {readme_value!r}"
+        )
+        return errors
+
+    if content_type is not None and "markdown" not in str(content_type):
+        errors.append(
+            f"pyproject `readme` content-type {content_type!r} must be "
+            "text/markdown (the GitHub README is Markdown)"
+        )
+    if target.suffix.lower() != ".md":
+        errors.append(
+            f"the wheel description must be Markdown so PyPI renders it "
+            f"like the GitHub README (got {target.suffix!r})"
+        )
+
+    try:
+        readme_bytes = target.read_bytes()
+    except OSError as exc:
+        errors.append(f"pyproject `readme` file is unreadable: {exc}")
+        return errors
+    try:
+        root_bytes = root_readme.read_bytes()
+    except OSError as exc:
+        errors.append(f"the GitHub README is unreadable: {exc}")
+        return errors
+
+    if readme_bytes != root_bytes:
+        errors.append(
+            f"the wheel readme ({target}) is not byte-identical with the "
+            f"GitHub README ({root_readme}); the PyPI description would "
+            "diverge from the repository documentation"
+        )
+    return errors
+
+
 def main() -> int:
     repo_root = Path(__file__).resolve().parent.parent
     errors: list[str] = []
@@ -170,6 +241,18 @@ def main() -> int:
     scripts = pyproject.get("project", {}).get("scripts", {})
     if scripts.get("eggserve") != "eggserve._bin:main":
         errors.append(f"console script entry point incorrect: {scripts!r}")
+
+    # --- Plan 343: the PyPI description is the GitHub README ---
+    # The wheel's long_description is what a PyPI visitor reads, and the
+    # wheel's long_description comes from this `readme` file. It must be
+    # byte-identical with the repository README.
+    errors.extend(
+        readme_parity_errors(
+            pyproject.get("project", {}).get("readme"),
+            pyproject_path.parent,
+            repo_root / "README.md",
+        )
+    )
 
     # --- B2: Version sync (Plan 339) ---
     # The wheel version authority is eggserve-server, the product crate. The
@@ -602,6 +685,72 @@ def self_test() -> int:
         len(hardcoded) == 1 and "importlib.metadata" in hardcoded[0],
         repr(hardcoded),
     )
+
+    # Plan 343: the PyPI description must be the GitHub README, byte for
+    # byte. maturin refuses a readme path outside the project root, so the
+    # crate carries a copy and the gate keeps the copy honest.
+    with tempfile.TemporaryDirectory() as tmp:
+        tmp_dir = Path(tmp)
+        root_readme = tmp_dir / "README.md"
+        root_readme.write_bytes(b"# eggserve\n\nshared body\n")
+        project_dir = tmp_dir / "crate"
+        project_dir.mkdir()
+
+        identical = project_dir / "README.md"
+        identical.write_bytes(root_readme.read_bytes())
+        check(
+            "readme-identical-copy-ok",
+            readme_parity_errors("README.md", project_dir, root_readme) == [],
+        )
+        divergent = project_dir / "OTHER.md"
+        divergent.write_bytes(b"# eggserve\n\nstale body\n")
+        divergent_errors = readme_parity_errors(
+            "OTHER.md", project_dir, root_readme
+        )
+        check(
+            "readme-divergent-copy-rejected",
+            len(divergent_errors) == 1
+            and "byte-identical" in divergent_errors[0],
+            repr(divergent_errors),
+        )
+        table_errors = readme_parity_errors(
+            {"file": "README.md", "content-type": "text/markdown"},
+            project_dir,
+            root_readme,
+        )
+        check("readme-table-form-ok", table_errors == [], repr(table_errors))
+        inline_errors = readme_parity_errors(
+            {"file": "README.md", "content": "# eggserve\n"},
+            project_dir,
+            root_readme,
+        )
+        check(
+            "readme-inline-content-rejected",
+            len(inline_errors) == 1 and "inline content" in inline_errors[0],
+            repr(inline_errors),
+        )
+        missing_errors = readme_parity_errors(
+            "ABSENT.md", project_dir, root_readme
+        )
+        check(
+            "readme-missing-file-rejected",
+            len(missing_errors) == 1 and "unreadable" in missing_errors[0],
+            repr(missing_errors),
+        )
+        plain = project_dir / "README.txt"
+        plain.write_bytes(root_readme.read_bytes())
+        plain_errors = readme_parity_errors(
+            "README.txt", project_dir, root_readme
+        )
+        check(
+            "readme-non-markdown-rejected",
+            len(plain_errors) == 1 and "Markdown" in plain_errors[0],
+            repr(plain_errors),
+        )
+        check(
+            "readme-invalid-type-rejected",
+            len(readme_parity_errors(123, project_dir, root_readme)) == 1,
+        )
 
     failures = [name for name, ok, _ in results if not ok]
     for name, ok, detail in results:

@@ -33,8 +33,9 @@ with abi3 stable ABI (`>=3.11`, one `cp311-abi3` wheel per platform, proven
 by a build-once/test-many ABI proof) on Linux, macOS, and Windows. A second,
 additive family ships `cp314-cp314t` wheels for free-threaded CPython 3.14t
 on Linux x86_64 (glibc), macOS arm64, and Windows x86_64 as **Stable**
-(the family is built and qualified; it is published with the next wheel
-release, not by the current PyPI `0.2.5` set)
+(the family is built and qualified, and the published PyPI `0.5.2` set
+carries the three `cp314-cp314t` wheels; the earlier PyPI `0.2.5` set
+carried only the `cp311-abi3` family)
 (Plan 333); it is built and smoked with a free-threaded interpreter and keeps
 the extension's GIL-free declaration explicit. The wheels contain the
 matching platform-native extension and its extension-backed CLI entry point.
@@ -48,6 +49,14 @@ musl free-threaded builds are not supported.
 | `eggserve` binary | CLI static file server | `cargo install` |
 | `eggserve-core` crate | Rust compatibility/composition umbrella over the direct primitives, runtime, static-serving, TLS, and optional protocol adapters | crates.io (published `0.5.2`, Plan 342, 2026-12-09) |
 | Python wheel `eggserve` | Python package containing the native extension, CLI entry point, and Rust primitives | PyPI (published `0.5.2`, thirteen wheels on ten platform tags — ten `cp311-abi3` and the three Stable `cp314-cp314t` wheels; the previous `0.2.5` set carried only the `cp311-abi3` family, because the wheel version now marches `eggserve-server`) |
+
+The Python wheel's PyPI description is the repository README, byte for
+byte: `crates/eggserve-python/README.md` is a copy of the root `README.md`,
+and `scripts/check-python-release-metadata.py` fails the release preflight
+if the two ever diverge (Plan 343). The published `eggserve 0.5.2` file
+still carries the earlier short description — PyPI does not allow a
+released file's metadata to be edited — so the full description appears
+with the next wheel publication.
 
 ### Release manifest provenance
 

@@ -30,7 +30,7 @@ http3 = ["eggserve-core/http3", "dep:eggserve-h3", "tls"]
 
 [dependencies]
 eggserve-core = { path = "../eggserve-core", version = "0.5.2" }
-eggserve-h3 = { path = "../eggserve-h3", version = "0.5.0", optional = true }
+eggserve-h3 = { path = "../eggserve-h3", version = "0.5.2", optional = true }
 # Plan 221: first-party frontend consumes the canonical leaf crates directly.
 # Neutral policy/primitives (policy, static metadata types), the generic H1
 # runtime (ops, shared limits, service), the static authority (path/secure
