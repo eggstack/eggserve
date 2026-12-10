@@ -46,7 +46,7 @@ checksum = "4e7648175b45a9a48536d676f68d918270699102aa8dab5496df06904c914600"
 
 [[package]]
 name = "eggserve-core"
-version = "0.5.2"
+version = "0.5.3"
 dependencies = [
  "bytes",
  "eggserve-primitives",
@@ -77,7 +77,7 @@ dependencies = [
 
 [[package]]
 name = "eggserve-primitives"
-version = "0.2.4"
+version = "0.2.5"
 dependencies = [
  "bytes",
  "futures-util",
@@ -85,7 +85,7 @@ dependencies = [
 
 [[package]]
 name = "eggserve-server"
-version = "0.5.2"
+version = "0.5.3"
 dependencies = [
  "bytes",
  "eggserve-primitives",
@@ -100,7 +100,7 @@ dependencies = [
 
 [[package]]
 name = "eggserve-static"
-version = "0.5.2"
+version = "0.5.3"
 dependencies = [
  "eggserve-primitives",
  "eggserve-server",

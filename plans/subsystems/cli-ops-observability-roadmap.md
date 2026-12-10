@@ -1,6 +1,6 @@
 # CLI, Ops, and Observability Roadmap
 
-Status: active (312–319, 320, 323, 325, and 326 closed; 338, 340, 341, 342, 343, and 344 closed)
+Status: active (312–319, 320, 323, 325, and 326 closed; 338, 340, 341, 342, 343, and 344 closed; 345 active)
 
 Long-term references:
 
@@ -672,6 +672,39 @@ candidate); the three lockfiles resolve the newest compatible set; the
 shared package identities align across the closures; the security floors
 hold; every gate in the plan's verification table is green.
 
+### Milestone 345 — 0.5.3 patch-line publication
+
+Class: infrastructure (release publication).
+
+Objective: publish the maintainer-selected `0.5.3` patch line — six crates
+to crates.io and the `eggserve` wheel to PyPI — and close the record with
+registry-only consumer proof.
+
+`plans/003-planning-process.md` §2.5 requires a publication milestone to
+carry registry-only consumer proof and exact-SHA hosted CI, so the
+publication needs its own registered milestone and closure record rather
+than an amendment of the Milestone 342 records.
+
+Dependencies: Milestone 344 (hard, closed) supplies the reviewed dependency
+closure this line ships against; Milestone 343 (hard, closed) supplies the
+corrected release procedure this line is published with. No new dependency:
+no crate, no API, no capability.
+
+Deliverable boundary: the version line, the intra-workspace floors, the
+release procedure's execution, the two registries, the tag, and the GitHub
+Release. No public API, capability, feature-gate, or support-tier change;
+`eggnet-tls` is unchanged and is not republished.
+
+User or operator value: a published patch line that carries the corrected
+`eggserve-h3` floor and the GitHub-README PyPI description, published
+against a dependency set that was reviewed rather than inherited.
+
+Exit conditions: six crates visible on crates.io at their published versions
+with recorded checksums; thirteen wheels on ten platform tags at `0.5.3` on
+PyPI with the README as the description; three green soak records bound to
+the publication run's aggregate; the registry-only consumer fixtures green;
+the tag and the GitHub Release in place; the closure record complete.
+
 ## 8. Cross-cutting requirements
 
 ### Storage and migration
@@ -757,3 +790,4 @@ changing any resolved version.
 | 342 | closed | `plans/implementation/cli-ops-observability/342-0-5-2-patch-line-publication.md` | `plans/closure/cli-ops-observability/342-0-5-2-patch-line-publication.md` | The first milestone to own a release, and it **published** the `0.5.2` patch line on 2026-12-09 from release baseline `9053f4b`: seven crates on crates.io (`server`/`static`/`h3`/`core 0.5.2`, `primitives`/`bin 0.2.4`, `eggnet-tls 0.2.6`) in dependency order, and the wheel `0.5.2` on PyPI with 13 files on 10 platform tags including the first Stable `cp314-cp314t` upload. Exact-SHA CI `48317096590`, Advisory scan `48317115001`, release aggregate `48320443284`, free-threaded soak `48327130770`, publish run `48351654894`, six registry-only consumer proofs, tag `v0.5.2`, GitHub Release "0.5.2 release line". Eleven readiness findings (F1–F11) plus two publication findings (F12, F13); F1–F3, F9, and F10 discharged, the rest deferred to a corrective pass. |
 | 343 | closed | `plans/implementation/cli-ops-observability/343-corrective-release-procedure-and-packaging-parity.md` | `plans/closure/cli-ops-observability/343-corrective-release-procedure-and-packaging-parity.md` | The corrective pass Milestone 342 deferred. F4, F5, F7, F8, and F11 are discharged, plus F12: the procedure names the `publish_target: none` rehearsal, the free-threaded soak bound to the publication run's aggregate, and the ancestor-of-main dispatch gate that `release.yml`'s `preflight` asserts; the CPython 3.15 prerelease workaround is removed and the guard now fails if it returns; every `eggserve-h3` requirement states the h3 crate's published `0.5.2`, with a new topology rule; the wheel's PyPI description is the GitHub README byte for byte, gated by the release preflight. No publication, no version bump. The description and the corrected h3 floor ship with the next release line. |
 | 344 | closed | `plans/implementation/cli-ops-observability/344-dependency-review-and-compatible-dependency-refresh.md` | `plans/closure/cli-ops-observability/344-dependency-review-and-compatible-dependency-refresh.md` | The maintainer-requested dependency review before the next release line. Verdict: no dependency needs updating for safety or correctness — no advisory on either side of any available transition (OSV), no yanked release, every first-party published version equals the version the tree declares, every candidate at or below MSRV 1.89 — with the three lockfiles refreshed anyway (4 root / 1 wheel / 1 fuzz transitions) so the tested closure equals the closure consumers resolve; only `hyper-util` is in the production graph; `matchit 0.8.4` stays parent-constrained by `axum` and is recorded as not actionable. No manifest requirement, product version, API, or tier changed; no publication. |
+| 345 | active | `plans/implementation/cli-ops-observability/345-0-5-3-patch-line-publication.md` | `plans/closure/cli-ops-observability/345-0-5-3-patch-line-publication.md` | The next patch line, prepared on the `de2dd21` baseline: six crates to `0.5.3`/`0.2.5`, the wheel to `0.5.3`, `eggnet-tls` unchanged at `0.2.6` and not republished, and every intra-workspace floor raised to its dependency's published version. The publication is a manual maintainer operation and has not been performed yet. |
