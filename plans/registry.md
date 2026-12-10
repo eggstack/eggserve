@@ -54,8 +54,9 @@ lockfiles move to the newest compatible set because every affected
 requirement is a caret range and consumers resolve the newer versions
 regardless. Four packages move in the root closure and one in each of the
 wheel and fuzz closures; only `hyper-util` is in the production graph. No
-manifest requirement, product version, API, or tier changed. Plan 345 is the `0.5.3` patch line and it **published** on 2026-12-10 from
-the release baseline `9a70c99`: six crates on crates.io
+manifest requirement, product version, API, or tier changed. Plan 345 is
+the `0.5.3` patch line and it **published** on 2026-12-10 from the release
+baseline `9a70c99`: six crates on crates.io
 (`server`/`static`/`h3`/`core 0.5.3`, `primitives`/`bin 0.2.5`) in
 dependency order with per-crate checksums, the `eggserve 0.5.3` wheel on
 PyPI with 13 files on 10 platform tags and the GitHub README as the
@@ -187,9 +188,10 @@ with the GitHub Release "0.5.3 release line". `eggnet-tls` stayed at
   records bound to the publication run's aggregate, the protected `pypi`
   approval, six registry-only consumer proofs, and the annotated tag
   `v0.5.3` with the GitHub Release "0.5.3 release line". `eggnet-tls`
-  stayed at `0.2.6` and was not republished. The two open findings are
-  hosted-runner capacity conditions on the macOS arm64 lanes; neither
-  qualifies the publication. Details:
+  stayed at `0.2.6` and was not republished. All thirteen post-publication
+  smoke lanes are green and the publication run's conclusion is `success`.
+  The one open finding is the hosted macOS arm64 runner capacity condition
+  (F1); it does not qualify the publication. Details:
   `plans/closure/cli-ops-observability/345-0-5-3-patch-line-publication.md`.
 
 The corrective republication is **complete**. The `0.5.0` line is published
@@ -232,7 +234,7 @@ Plan 318; that residual item is closed.
 | 0.5.2 patch-line publication (342) | closed | `plans/closure/cli-ops-observability/342-0-5-2-patch-line-publication.md` (published 2026-12-09 from release baseline `9053f4b`: seven crates on crates.io in dependency order with per-crate checksums, the `eggserve 0.5.2` wheel on PyPI with 13 files on 10 platform tags including the first Stable `cp314-cp314t` upload, exact-SHA CI `48317096590` and Advisory scan `48317115001`, release aggregate `48320443284`, free-threaded soak `48327130770`, publish run `48351654894`, six registry-only consumer proofs, tag `v0.5.2` and the GitHub Release "0.5.2 release line". Eleven readiness findings F1–F11 plus two publication findings F12 and F13 are recorded; F1–F3, F9, F10, and F13 are discharged and the rest are procedure-text or evidence-binding items for a corrective pass.) |
 | Corrective release procedure and packaging parity (343) | closed | `plans/closure/cli-ops-observability/343-corrective-release-procedure-and-packaging-parity.md` (F4, F5, F7, F8, and F11 discharged, plus F12 by binding the contention evidence to the published bytes; the 3.15 prerelease assertion is inverted, the preflight ancestor gate and the `eggserve-h3` floor rule are new, and the README-parity contract joins the release preflight; a local wheel build proves the embedded `long_description` equals the root README; no publication and no version bump.) |
 | Dependency review and compatible dependency refresh (344) | closed | `plans/closure/cli-ops-observability/344-dependency-review-and-compatible-dependency-refresh.md` (the maintainer-requested dependency review: no dependency needs updating for safety or correctness — no advisory on either side of any available transition, no yanked release, no first-party skew, every candidate at or below MSRV 1.89 — with the three lockfiles refreshed to the newest compatible set anyway, because every affected requirement is a caret range and consumers resolve the newer versions regardless; 4 root / 1 wheel / 1 fuzz transitions, only `hyper-util` in the production graph; no manifest requirement, product version, API, or tier changed; no publication.) |
-| 0.5.3 patch-line publication (345) | closed | `plans/closure/cli-ops-observability/345-0-5-3-patch-line-publication.md` (published 2026-12-10 from release baseline `9a70c99`: six crates on crates.io in dependency order with per-crate checksums, the `eggserve 0.5.3` wheel on PyPI with 13 files on 10 platform tags and the README as the description, release rehearsal `48606706877`, publication run `48619632955`, free-threaded soak `48631910865`, six registry-only consumer proofs, tag `v0.5.3` and the GitHub Release "0.5.3 release line"; the two open findings, F1 and F2, are hosted-runner capacity conditions on the macOS arm64 lanes.) |
+| 0.5.3 patch-line publication (345) | closed | `plans/closure/cli-ops-observability/345-0-5-3-patch-line-publication.md` (published 2026-12-10 from release baseline `9a70c99`: six crates on crates.io in dependency order with per-crate checksums, the `eggserve 0.5.3` wheel on PyPI with 13 files on 10 platform tags and the README as the description, release rehearsal `48606706877`, publication run `48619632955`, free-threaded soak `48631910865`, six registry-only consumer proofs, tag `v0.5.3` and the GitHub Release "0.5.3 release line"; all thirteen post-publication smoke lanes are green, which discharges F2, and the one open finding, F1, is the hosted macOS arm64 runner capacity condition.) |
 
 ## Legacy trace pointer
 

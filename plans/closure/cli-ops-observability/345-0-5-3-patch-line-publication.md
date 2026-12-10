@@ -27,8 +27,8 @@ entry were merged in PR #19. The publication itself was performed on
 2026-12-10 from that commit: the crates were published to crates.io, the
 wheel was published to PyPI by the release workflow, the free-threaded
 contention soak was bound to the publication run's aggregate, the tag and
-the GitHub Release were published, and both registry-only consumer proofs
-are green.
+the GitHub Release were published, both registry-only consumer proofs are
+green, and all thirteen post-publication smoke lanes are green.
 
 ## 1. Executive finding
 
@@ -71,6 +71,7 @@ GitHub-README PyPI description, which is byte-identical on PyPI (§4.6.2).
 | Free-threaded soak bound to the publication run's aggregate | §4.6.3 | Pass |
 | Registry-only consumer proof | §4.6.4 | Pass |
 | Tag and GitHub Release | §4.6.5 | Pass |
+| Post-publication smoke on the published wheels | §4.6.6 — the publication run `48619632955` | Pass — all thirteen lanes green; the run's own conclusion is `success` |
 
 ## 3. Commands actually run
 
@@ -289,13 +290,15 @@ reported the new versions.
 
 #### 4.6.6 Post-publication smoke
 
-Eleven of the thirteen post-publication binary-only smoke lanes are green,
-including all three free-threaded lanes that assert the GIL stays disabled
-under `-X gil=0`. The two `macOS arm64` lanes were still queued for a
-GitHub-hosted macOS arm64 runner when this record was written; post-
-publication smoke is evidence only and cannot protect an already-completed
-upload, so the outstanding lanes are recorded as a finding (§7) and not as
-a pass.
+All thirteen post-publication binary-only smoke lanes are green on the
+published wheels, including the three free-threaded lanes that assert the
+GIL stays disabled under `-X gil=0`. The `macOS arm64` free-threaded lane
+needed three dispatch attempts: GitHub cancelled it twice without assigning
+a hosted `macos-latest` arm64 runner (20:20:26Z and 20:36:48Z), and each
+cancellation was re-dispatched on the same run through the failed-lane
+re-run path, so the artifacts of the lanes that had already succeeded were
+reused. It completed green at 20:48:35Z, and the publication run's own
+conclusion is `success`.
 
 ## 5. Known limitations
 
@@ -303,10 +306,13 @@ a pass.
 - The `0.5.2` line stays published and resolvable; nothing is yanked.
 - The wheel build is not byte-reproducible, so the contention evidence is
   bound to the publication run's aggregate rather than to a rebuild.
-- Two macOS arm64 post-publication smoke lanes are outstanding for hosted-
-  runner capacity (§7, F2). The pre-publication gates on the same lanes —
-  the `Build wheel (macOS arm64)` lane, `Native AArch64 glibc`/`musl`, and
-  the aggregate — were green, so the published set is complete.
+- Hosted macOS arm64 runner capacity remains the one operational condition
+  of this cycle (§7, F1). Seven lane attempts across the rehearsal,
+  publication, and soak runs were cancelled without a runner being
+  assigned, and every one was re-dispatched until it completed green. No
+  lane was waived, and the published file set was never short a target:
+  the aggregate and every build, ABI-proof, native-qualification, and
+  post-publication smoke lane are green on the release baseline.
 
 ## 6. Deviations
 
@@ -326,23 +332,27 @@ a pass.
   therefore retried with backoff until the endpoint recovered. No gate was
   skipped and no waiver was taken.
 - Several hosted macOS arm64 lanes were cancelled without a runner being
-  assigned. Each was re-run — the failed lanes of the same run, not a
-  fresh run — so the artifacts of the lanes that had already succeeded
-  were reused. This is the re-dispatch, not a waiver, path that
+  assigned, including the `Post-publish smoke: macOS arm64 (free-threaded)`
+  lane, which was cancelled twice and re-dispatched twice. Each was re-run
+  — the failed lanes of the same run, not a fresh run — so the artifacts of
+  the lanes that had already succeeded were reused. This is the
+  re-dispatch, not a waiver, path that
   `docs/release-process.md` step 7 describes.
 
 ## 7. Unresolved findings, classified by severity
 
 | Severity | Finding | Disposition |
 |---|---|---|
-| Low | F1 — GitHub-hosted `macos-latest` (arm64) runner capacity cancelled the `Build wheel (macOS arm64)` and `Build wheel (macOS arm64 (free-threaded 3.14t))` lanes four times across the rehearsal and publication runs, and the `Soak: macos-arm64` lane once. | Open as a capacity condition, not a product defect. Every affected lane was re-run and completed green on a later attempt. The free-threaded macOS arm64 lane's capacity problem is now recurring enough to be worth a separate milestone for an explicit runner label; it is not a publication blocker. |
-| Low | F2 — Two macOS arm64 post-publication smoke lanes were still queued for a runner when this record was written. | Open. Post-publication smoke is evidence only; the pre-publication gates on the same platform were green, so the published file set is complete. |
+| Low | F1 — GitHub-hosted `macos-latest` (arm64) runner capacity cancelled the `Build wheel (macOS arm64)` and `Build wheel (macOS arm64 (free-threaded 3.14t))` lanes four times across the rehearsal and publication runs, and the `Soak: macos-arm64` lane once. The `Post-publish smoke: macOS arm64 (free-threaded) (CPython 3.14t)` lane was cancelled twice more, at 20:20:26Z and 20:36:48Z. | Open as a capacity condition, not a product defect. Every affected lane was re-dispatched and completed green on a later attempt; the last of them finished at 20:48:35Z, and the publication run's conclusion is `success`. The free-threaded macOS arm64 lane's capacity problem is recurring enough to be worth a separate milestone for an explicit runner label; it is not a publication blocker. |
+| Low | F2 — Two macOS arm64 post-publication smoke lanes were still queued for a runner when this record was first written. | **Discharged.** `macOS arm64 (CPython 3.11)` completed green at 20:15:42Z, and `macOS arm64 (free-threaded) (CPython 3.14t)` completed green at 20:48:35Z after two hosted-capacity cancellations and two re-dispatches. All thirteen post-publication smoke lanes are green. |
 | — | none above Low | — |
 
 ## 8. Recommendation
 
 **Closed.** The `0.5.3` line is published on both registries, the tag and
 the GitHub Release exist, the contention evidence is bound to the published
-bytes, and both registry-only consumer proofs are green. The two open
-findings are hosted-runner capacity conditions in the post-publication
-evidence lanes and do not qualify the publication.
+bytes, both registry-only consumer proofs are green, and all thirteen
+post-publication smoke lanes are green. The one open finding is the hosted
+macOS arm64 runner capacity condition (F1); it is an operational condition
+of the evidence lanes rather than a defect in the published line, and it
+does not qualify the publication.
