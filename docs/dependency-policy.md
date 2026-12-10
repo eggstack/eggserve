@@ -350,6 +350,61 @@ families build at `0.5.2`, and the production graphs stay ring-only and
 WebSocket-free. The complete evidence is in
 `plans/closure/cli-ops-observability/341-breaking-dependency-upgrades.md`.
 
+## Resolved lockfile baseline (Plan 344, 2026-12-09)
+
+Plan 344 repeated the Plan 340 shape on the current tree, after a
+maintainer-requested dependency review: plain `cargo update` for the root
+workspace, the excluded Python-wheel crate, and the fuzz harness, with no
+manifest requirement changed. The shared packages now resolve to:
+
+| Shared package | Resolved version |
+|---|---:|
+| `http` | `1.6.0` |
+| `http-body` | `1.1.0` |
+| `http-body-util` | `0.1.5` |
+| `hyper` | `1.13.1` |
+| `hyper-util` | `0.1.22` |
+| `futures-util` | `0.3.34` |
+| `libc` | `0.2.191` |
+| `socket2` | `0.6.5` |
+| `thiserror` | `2.0.21` |
+| `tokio` | `1.54.1` |
+
+The root and Python closures also resolve `rustls 0.23.48`,
+`rustls-pki-types 1.16.0`, `rustls-webpki 0.103.17`, and
+`tokio-rustls 0.26.6`; the Python closure keeps `pyo3 0.30.1` and the root
+closure keeps `phf 0.14.0` (both Plan 341). The root closure resolves
+`quinn 0.11.12` while `h3 0.0.8` and `h3-quinn 0.0.10` are unchanged, so
+the H3 tier remains experimental.
+
+The refresh moved four packages in the root closure and one in each of the
+wheel and fuzz closures:
+
+```text
+root:   cpufeatures 0.3.1 -> 0.3.2; hybrid-array 0.4.15 -> 0.4.16;
+        hyper-util 0.1.21 -> 0.1.22; rand 0.10.4 -> 0.10.5.
+wheel:  hyper-util 0.1.21 -> 0.1.22.
+fuzz:   hyper-util 0.1.21 -> 0.1.22.
+```
+
+Only `hyper-util` sits in the production graph; `rand`, `cpufeatures`, and
+`hybrid-array` are reached through the dev-dependency closure and the
+optional `http3` feature. The maintainer-requested review found **no
+dependency that needs updating for safety or correctness**: no advisory
+attaches to either side of any of the four transitions (queried through
+OSV), no release is yanked, the first-party crates' published versions equal
+the versions this tree declares, and every candidate's published
+`rust_version` is `1.85`, at or below the workspace MSRV `1.89`. The
+refresh was taken because every affected requirement is a caret range, so a
+consumer resolves `hyper-util 0.1.22` whether or not this tree's lockfiles
+move; the tested closure therefore matches the resolved one.
+
+`matchit 0.8.4` remains behind its latest release (`0.8.6`) because the
+`axum` dev-dependency parent-constrains it; it is recorded as not
+actionable here, exactly as Milestones 325 and 340 recorded it. The complete
+per-lockfile delta and validation evidence are recorded in
+`plans/closure/cli-ops-observability/344-dependency-review-and-compatible-dependency-refresh.md`.
+
 ## Release validation tool versions
 
 CI and release validation install these cargo subcommands from the checked-in
