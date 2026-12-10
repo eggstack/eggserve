@@ -1,6 +1,6 @@
 [package]
 name = "eggserve-python"
-version = "0.5.2"
+version = "0.5.3"
 edition = "2021"
 license = "MIT"
 description = "Python native bindings for eggserve hardened primitives"
@@ -39,11 +39,11 @@ strip = "symbols"
 # The bridge's static listing budgets (entry count and response-byte ceiling)
 # come from `eggserve-static` directly, not from the compatibility core
 # (Plan 311).
-eggserve-core = { path = "../eggserve-core", version = "0.5.2", features = ["tls", "python-bindings-internal"] }
-eggserve-bin = { path = "../eggserve-bin", version = "0.2.4", features = ["tls"] }
-eggserve-primitives = { path = "../eggserve-primitives", version = "0.2.4" }
-eggserve-server = { path = "../eggserve-server", version = "0.5.2" }
-eggserve-static = { path = "../eggserve-static", version = "0.5.2", features = ["python-bindings-internal"] }
+eggserve-core = { path = "../eggserve-core", version = "0.5.3", features = ["tls", "python-bindings-internal"] }
+eggserve-bin = { path = "../eggserve-bin", version = "0.2.5", features = ["tls"] }
+eggserve-primitives = { path = "../eggserve-primitives", version = "0.2.5" }
+eggserve-server = { path = "../eggserve-server", version = "0.5.3" }
+eggserve-static = { path = "../eggserve-static", version = "0.5.3", features = ["python-bindings-internal"] }
 eggnet-tls = { path = "../eggnet-tls", version = "0.2.6" }
 pyo3 = { version = "0.30.1", features = ["extension-module", "abi3-py311", "generate-import-lib"] }
 tokio = { version = "1", features = ["rt-multi-thread", "net", "io-util", "sync", "time"] }

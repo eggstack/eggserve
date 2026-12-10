@@ -36,6 +36,20 @@
   version bump, and no product-surface change; the description and the
   corrected h3 floor ship with the next release line.
 
+- **The `0.5.3` patch line (Plan 345).** The version line moves to
+  `eggserve-server`/`static`/`h3`/`core 0.5.3`,
+  `eggserve-primitives`/`bin 0.2.5`, and the `eggserve 0.5.3` wheel;
+  `eggnet-tls` stays at `0.2.6` and is **not** republished, because the root
+  `[workspace.package] version` is the TLS substrate's leaf line and the only
+  inheritor of that table. Every intra-workspace floor states its
+  dependency's published version, including the two optional `eggserve-h3`
+  requirements that Plan 343 corrected. This line also carries the two
+  consequences Milestone 343 left open by construction — the corrected
+  `eggserve-h3` floor and the GitHub-README PyPI description — because
+  published crate versions and published PyPI file metadata are immutable. It
+  is published against the dependency set Milestone 344 reviewed. No public
+  API, capability, feature-gate, or support-tier change.
+
 ## 0.5.2 — published 2026-12-09 (Plans 320–341)
 
 Published on 2026-12-09 by Plan 342. The Rust line is `server`/`static`/`h3`/
