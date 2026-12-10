@@ -223,11 +223,12 @@ crates/eggserve-python/
     └── py.typed        # PEP 561 typed-package marker
 ```
 
-The Python distribution is at `0.5.2` on the published patch line: the wheel
+The Python distribution is at `0.5.3` on the published patch line: the wheel
 version marches `eggserve-server` (Plan 339), so the wheel line names the
-product rather than the `eggnet-tls` leaf, and the `0.5.2` wheel supersedes
-the previous `0.2.5` release. The published set carries ten `cp311-abi3`
-wheels and the three Stable `cp314-cp314t` free-threaded wheels. No new
+product rather than the `eggnet-tls` leaf, and the `0.5.3` wheel supersedes
+the previous `0.5.2` release. The published set carries ten `cp311-abi3`
+wheels and the three Stable `cp314-cp314t` free-threaded wheels, and its
+PyPI description is the GitHub README byte for byte (Plan 343). No new
 protocol is surfaced to Python — the facade remains H1-only.
 
 ## Security boundary

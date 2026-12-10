@@ -1,6 +1,17 @@
 # Changelog
 
-## Unreleased
+## 0.5.3 — published 2026-12-10 (Plans 343–345)
+
+Published on 2026-12-10 by Plan 345 from tag `v0.5.3`. The Rust line is
+`server`/`static`/`h3`/`core 0.5.3`, `primitives`/`bin 0.2.5`,
+`eggnet-tls 0.2.6`; the wheel is `0.5.3` with 13 files on 10 platform tags —
+ten `cp311-abi3` wheels and the three `cp314-cp314t` free-threaded wheels,
+with the GitHub README as the PyPI description byte for byte. `eggnet-tls`
+was **not** republished on this line: the root `[workspace.package] version`
+is its leaf line and the only inheritor of that table, and the published
+`0.2.6` already carries the Milestone 324 bounded identity-PEM read. It
+supersedes the `0.5.2` line (`primitives`/`bin 0.2.4`, wheel `0.5.2`), which
+stays resolvable.
 
 - **Dependency review and compatible dependency refresh (Plan 344).** A
   maintainer-requested review of every dependency before the next release
@@ -47,8 +58,8 @@
   consequences Milestone 343 left open by construction — the corrected
   `eggserve-h3` floor and the GitHub-README PyPI description — because
   published crate versions and published PyPI file metadata are immutable. It
-  is published against the dependency set Milestone 344 reviewed. No public
-  API, capability, feature-gate, or support-tier change.
+  was published on 2026-12-10 against the dependency set Milestone 344
+  reviewed. No public API, capability, feature-gate, or support-tier change.
 
 ## 0.5.2 — published 2026-12-09 (Plans 320–341)
 
