@@ -405,6 +405,12 @@ actionable here, exactly as Milestones 325 and 340 recorded it. The complete
 per-lockfile delta and validation evidence are recorded in
 `plans/closure/cli-ops-observability/344-dependency-review-and-compatible-dependency-refresh.md`.
 
+Plan 345 published the `0.5.3` line against this baseline: the six crates
+that moved were published to crates.io and the wheel to PyPI on 2026-12-10,
+and the published dependency set is the one this baseline resolves — the
+version bump moved only the local package entries in the three lockfiles,
+not a single third-party package.
+
 ## Release validation tool versions
 
 CI and release validation install these cargo subcommands from the checked-in

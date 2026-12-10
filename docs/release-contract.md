@@ -2,13 +2,13 @@
 
 This document defines the exact product surface, behavioral guarantees, and compatibility commitments for eggserve's first public release. It is the normative reference for what eggserve ships, what is stable, what is experimental, and what is internal.
 
-Development metadata: the current tree is at the `0.5.2`
+Development metadata: the current tree is at the `0.5.3`
 patch line (`eggserve-server`/`eggserve-static`/`eggserve-h3`/`eggserve-core
-0.5.2`, `eggserve-primitives`/`eggserve-bin 0.2.4`, `eggnet-tls 0.2.6`,
-Python wheel `0.5.2` — the wheel version marches `eggserve-server`, Plan 339;
-see `crates/*/Cargo.toml`). That line is **published**: the `0.5.2` Rust line
-and the `0.5.2` wheel were released on 2026-12-09 (Plan 342), and the
-previous corrective `0.5.0` line plus `eggserve-static 0.5.1` and wheel
+0.5.3`, `eggserve-primitives`/`eggserve-bin 0.2.5`, `eggnet-tls 0.2.6`,
+Python wheel `0.5.3` — the wheel version marches `eggserve-server`, Plan 339;
+see `crates/*/Cargo.toml`). That line is **published**: the `0.5.3` Rust line
+and the `0.5.3` wheel were released on 2026-12-10 (Plan 345), and the
+previous `0.5.2` line plus the earlier corrective `0.5.0` line and wheel
 `0.2.5` remain resolvable. This line carries the intentional pre-1.0
 `0.1.x` → `0.2.0` transition and must not be published as a 0.1.x patch
 release.
@@ -17,7 +17,7 @@ Stable Rust API changes follow the pre-1.0 rule in
 [api-stability.md](api-stability.md): patch releases preserve source
 compatibility; an intentional breaking change requires an explicit minor
 transition, release notes, and migration guidance. The current `main` tree
-is on the `0.5.x` release line and is at the published `0.5.2` patch
+is on the `0.5.x` release line and is at the published `0.5.3` patch
 line (the `0.5.0` line, dated 2026-10-22, carries the post-`0.4.0`
 fix batch); the outbound response-conversion
 transition (Plan 171) shipped in the `0.2.0` line. It is not a patch-level
@@ -33,7 +33,7 @@ with abi3 stable ABI (`>=3.11`, one `cp311-abi3` wheel per platform, proven
 by a build-once/test-many ABI proof) on Linux, macOS, and Windows. A second,
 additive family ships `cp314-cp314t` wheels for free-threaded CPython 3.14t
 on Linux x86_64 (glibc), macOS arm64, and Windows x86_64 as **Stable**
-(the family is built and qualified, and the published PyPI `0.5.2` set
+(the family is built and qualified, and the published PyPI `0.5.3` set
 carries the three `cp314-cp314t` wheels; the earlier PyPI `0.2.5` set
 carried only the `cp311-abi3` family)
 (Plan 333); it is built and smoked with a free-threaded interpreter and keeps
@@ -47,16 +47,16 @@ musl free-threaded builds are not supported.
 | Artifact | Description | Distribution |
 |----------|-------------|--------------|
 | `eggserve` binary | CLI static file server | `cargo install` |
-| `eggserve-core` crate | Rust compatibility/composition umbrella over the direct primitives, runtime, static-serving, TLS, and optional protocol adapters | crates.io (published `0.5.2`, Plan 342, 2026-12-09) |
-| Python wheel `eggserve` | Python package containing the native extension, CLI entry point, and Rust primitives | PyPI (published `0.5.2`, thirteen wheels on ten platform tags — ten `cp311-abi3` and the three Stable `cp314-cp314t` wheels; the previous `0.2.5` set carried only the `cp311-abi3` family, because the wheel version now marches `eggserve-server`) |
+| `eggserve-core` crate | Rust compatibility/composition umbrella over the direct primitives, runtime, static-serving, TLS, and optional protocol adapters | crates.io (published `0.5.3`, Plan 345, 2026-12-10) |
+| Python wheel `eggserve` | Python package containing the native extension, CLI entry point, and Rust primitives | PyPI (published `0.5.3`, thirteen wheels on ten platform tags — ten `cp311-abi3` and the three Stable `cp314-cp314t` wheels; the previous `0.2.5` set carried only the `cp311-abi3` family, because the wheel version now marches `eggserve-server`) |
 
 The Python wheel's PyPI description is the repository README, byte for
 byte: `crates/eggserve-python/README.md` is a copy of the root `README.md`,
 and `scripts/check-python-release-metadata.py` fails the release preflight
-if the two ever diverge (Plan 343). The published `eggserve 0.5.2` file
-still carries the earlier short description — PyPI does not allow a
-released file's metadata to be edited — so the full description appears
-with the next wheel publication.
+if the two ever diverge (Plan 343). The published `eggserve 0.5.3` file
+carries that full description — PyPI does not allow a released file's
+metadata to be edited, so the earlier `0.5.2` set keeps the short
+description and this line is the one that ships the README.
 
 ### Release manifest provenance
 

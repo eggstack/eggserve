@@ -143,14 +143,19 @@ dependency order only after routine CI and the local layered package gate pass.
 Crates.io publication is a manual maintainer action and must be confirmed
 before claiming downstream registry consumers are unblocked. The current leaf
 line is the `0.5.x` Rust line (`eggnet-tls 0.2.6`;
-`eggserve-primitives 0.2.4`;
+`eggserve-primitives 0.2.5`;
+`eggserve-server`/`eggserve-static`/`eggserve-h3`/`eggserve-core 0.5.3`;
+`eggserve-bin 0.2.5`; wheel `eggserve 0.5.3`; Plan 345), published
+2026-12-10 from tag `v0.5.3`; never roll back to `0.1.x`. The previous
+line (`eggserve-primitives 0.2.4`;
 `eggserve-server`/`eggserve-static`/`eggserve-h3`/`eggserve-core 0.5.2`;
-`eggserve-bin 0.2.4`; wheel `eggserve 0.5.2`; Plan 342), published
-2026-12-09 from tag `v0.5.2`; never roll back to `0.1.x`. The previous
+`eggserve-bin 0.2.4`; wheel `eggserve 0.5.2`; Plan 342) was published
+2026-12-09 from tag `v0.5.2`, and the previous
 corrective line (`eggserve-primitives 0.2.3`;
 `eggserve-server`/`eggserve-static`/`eggserve-h3`/`eggserve-core 0.5.0`;
 `eggserve-bin 0.2.3`; wheel `eggserve 0.2.5`; Plan 305) was published
 2026-10-22 from tag `v0.5.0`; see
+[The `0.5.3` patch line](#the-053-patch-line-053--025--026-plan-345) and
 [The `0.5.2` patch line](#the-052-patch-line-052--024--026-plan-338).
 
 The `0.4.0` line (`eggserve-primitives 0.2.2`;
@@ -162,6 +167,64 @@ the `0.5.0` line; `eggserve-core = "0.4"` does not resolve it, so the
 requirement must be widened to `"0.5"`. Exact checksums, the exact-SHA CI
 run, and the registry-only consumer proof for the corrective line are
 recorded in `plans/closure/direct-h1-runtime/305-corrective-040x-publication.md`.
+
+### The `0.5.3` patch line (`0.5.3` / `0.2.5` / `0.2.6`, Plan 345)
+
+The maintainer selected this patch line on 2026-12-09 and Plan 345 published
+it on 2026-12-10. The line is **published**:
+
+| Artifact | Published | Previous |
+|---|---|---|
+| `eggserve-server`, `eggserve-static`, `eggserve-h3`, `eggserve-core` | `0.5.3` | `0.5.2` |
+| `eggserve-primitives`, `eggserve-bin` | `0.2.5` | `0.2.4` |
+| `eggnet-tls` | `0.2.6` — unchanged, not republished | `0.2.6` |
+| wheel `eggserve` | `0.5.3` | `0.5.2` (13 files on 10 platform tags) |
+
+What this line carries:
+
+- The two consequences Milestone 343 left open by construction: the
+  corrected intra-workspace `eggserve-h3` floor, and the PyPI description
+  that is now the GitHub README byte for byte. Published crate versions and
+  published PyPI file metadata are immutable, so only a new publication can
+  deliver them.
+- Milestone 344's dependency review and compatible refresh: every
+  first-party and third-party dependency was reviewed against the crates.io
+  index, the advisory databases, and the declared MSRV, and nothing needed a
+  safety or correctness change.
+- No public API, capability, feature-gate, or support-tier change: this is a
+  patch line on the `0.5.x` series, and the safe defaults are unchanged
+  (loopback bind, path confinement, no symlinks, no dotfiles, no directory
+  listing).
+
+`eggnet-tls` was **not** republished on this line. The root
+`[workspace.package] version` (`0.2.6`) is the `eggnet-tls` leaf line and the
+only inheritor of that table, the published `0.2.6` already carries the
+Milestone 324 bounded identity-PEM read, and every dependent still requires
+`^0.2.6`.
+
+#### crates.io publication order (manual maintainer action)
+
+Run from the release commit with a clean worktree, after routine CI and
+`bash scripts/verify-cargo-packages.sh --mode all` are green:
+
+```sh
+cargo publish -p eggserve-primitives --locked
+cargo publish -p eggserve-server --locked
+cargo publish -p eggserve-static --locked
+cargo publish -p eggserve-h3 --locked
+cargo publish -p eggserve-core --locked
+cargo publish -p eggserve-bin --locked
+```
+
+`eggnet-tls` is absent from that list on this line because it is already
+published at `0.2.6` and is not republished. Each step must be confirmed by
+registry visibility before the next one runs. Publication is not complete
+until a registry-only consumer resolves the published set.
+
+#### Release tag
+
+Tag and release only after both registries report the new versions. The tag is
+`v<rust-line>` (`v0.5.3`) and is a record, not a publication trigger.
 
 ### The `0.5.2` patch line (`0.5.2` / `0.2.4` / `0.2.6`, Plan 338)
 
@@ -229,7 +292,8 @@ entries. Then verify the post-publication smoke jobs.
 #### Release tag
 
 Tag and release only after both registries report the new versions. The tag is
-`v<rust-line>` (`v0.5.2`) and is a record, not a publication trigger.
+`v<rust-line>` (`v0.5.2` for the previous line) and is a record, not a
+publication trigger.
 
 ## Preflight version-sync check
 

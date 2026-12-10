@@ -1,6 +1,8 @@
 # CLI, ops, and observability Milestone 345 — 0.5.3 patch-line publication
 
-Status: active.
+Status: implemented (closure:
+`plans/closure/cli-ops-observability/345-0-5-3-patch-line-publication.md`,
+closed).
 
 Repository baseline: `de2dd21` (`main`, merge of PR #18). The tree
 carries Milestone 343's corrective release pass and Milestone 344's reviewed
