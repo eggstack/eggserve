@@ -1,6 +1,6 @@
 # CLI, Ops, and Observability Roadmap
 
-Status: active (312–319, 320, 323, 325, and 326 closed; 338, 340, 341, 342, and 343 closed)
+Status: active (312–319, 320, 323, 325, and 326 closed; 338, 340, 341, 342, 343, and 344 closed)
 
 Long-term references:
 
@@ -636,6 +636,42 @@ published version; the wheel's `long_description` is the repository
 README, byte for byte, and the release preflight fails on drift; every
 local gate green.
 
+### Milestone 344 — Dependency review and compatible dependency refresh
+
+Class: infrastructure (distributed lockfile maintenance) with a
+publication-readiness constraint.
+
+Objective: answer the maintainer's dependency-review question with evidence
+— *does any dependency need updating?* — and move the three maintained
+lockfile closures to the newest semver-compatible dependency set.
+
+The lockfiles are a distributed security boundary, and every change in this
+repository traces to a registered milestone, so the refresh is a milestone
+rather than an incidental edit. Milestone 343 published nothing, so the
+tree's dependency set is exactly what the next release line would ship; the
+refresh is that line's dependency baseline.
+
+Dependencies: Milestone 343 (hard, closed) supplies the baseline the review
+runs against. Milestones 340 and 341 (closed) own the two previous
+refreshes. No new dependency: no crate, no manifest requirement, no API.
+
+Deliverable boundary: the three lockfiles, the resolved-baseline section of
+`docs/dependency-policy.md`, and the plan and closure records. No manifest
+requirement, no product version, no source change, no public API change, no
+tier change, no publication.
+
+User or operator value: the release that follows is published against a
+dependency set that was reviewed rather than inherited, and the reviewed set
+is the set consumers resolve — the tested closure and the resolved closure
+are the same closure.
+
+Exit conditions: the review's verdict is recorded with its evidence (the
+advisory status of both sides of every available transition, the yank
+status, the first-party version agreement, and the MSRV of every
+candidate); the three lockfiles resolve the newest compatible set; the
+shared package identities align across the closures; the security floors
+hold; every gate in the plan's verification table is green.
+
 ## 8. Cross-cutting requirements
 
 ### Storage and migration
@@ -720,3 +756,4 @@ changing any resolved version.
 | 341 | closed | `plans/implementation/cli-ops-observability/341-breaking-dependency-upgrades.md` | `plans/closure/cli-ops-observability/341-breaking-dependency-upgrades.md` | The four upgrades 325 deferred, landed as four independent commits. Three needed no source change; `rcgen 0.14` needed only `CertifiedKey::key_pair` -> `signing_key`. Both wheel families build at `0.5.2`, 885 installed-wheel tests pass, the free-threaded import stays GIL-free, the production graph stays WebSocket-free, and the tungstenite bump removed `generic-array` from the root closure. |
 | 342 | closed | `plans/implementation/cli-ops-observability/342-0-5-2-patch-line-publication.md` | `plans/closure/cli-ops-observability/342-0-5-2-patch-line-publication.md` | The first milestone to own a release, and it **published** the `0.5.2` patch line on 2026-12-09 from release baseline `9053f4b`: seven crates on crates.io (`server`/`static`/`h3`/`core 0.5.2`, `primitives`/`bin 0.2.4`, `eggnet-tls 0.2.6`) in dependency order, and the wheel `0.5.2` on PyPI with 13 files on 10 platform tags including the first Stable `cp314-cp314t` upload. Exact-SHA CI `48317096590`, Advisory scan `48317115001`, release aggregate `48320443284`, free-threaded soak `48327130770`, publish run `48351654894`, six registry-only consumer proofs, tag `v0.5.2`, GitHub Release "0.5.2 release line". Eleven readiness findings (F1–F11) plus two publication findings (F12, F13); F1–F3, F9, and F10 discharged, the rest deferred to a corrective pass. |
 | 343 | closed | `plans/implementation/cli-ops-observability/343-corrective-release-procedure-and-packaging-parity.md` | `plans/closure/cli-ops-observability/343-corrective-release-procedure-and-packaging-parity.md` | The corrective pass Milestone 342 deferred. F4, F5, F7, F8, and F11 are discharged, plus F12: the procedure names the `publish_target: none` rehearsal, the free-threaded soak bound to the publication run's aggregate, and the ancestor-of-main dispatch gate that `release.yml`'s `preflight` asserts; the CPython 3.15 prerelease workaround is removed and the guard now fails if it returns; every `eggserve-h3` requirement states the h3 crate's published `0.5.2`, with a new topology rule; the wheel's PyPI description is the GitHub README byte for byte, gated by the release preflight. No publication, no version bump. The description and the corrected h3 floor ship with the next release line. |
+| 344 | closed | `plans/implementation/cli-ops-observability/344-dependency-review-and-compatible-dependency-refresh.md` | `plans/closure/cli-ops-observability/344-dependency-review-and-compatible-dependency-refresh.md` | The maintainer-requested dependency review before the next release line. Verdict: no dependency needs updating for safety or correctness — no advisory on either side of any available transition (OSV), no yanked release, every first-party published version equals the version the tree declares, every candidate at or below MSRV 1.89 — with the three lockfiles refreshed anyway (4 root / 1 wheel / 1 fuzz transitions) so the tested closure equals the closure consumers resolve; only `hyper-util` is in the production graph; `matchit 0.8.4` stays parent-constrained by `axum` and is recorded as not actionable. No manifest requirement, product version, API, or tier changed; no publication. |

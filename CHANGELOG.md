@@ -2,6 +2,24 @@
 
 ## Unreleased
 
+- **Dependency review and compatible dependency refresh (Plan 344).** A
+  maintainer-requested review of every dependency before the next release
+  line found that **none needs updating for safety or correctness**: no
+  advisory attaches to either side of any available transition (OSV), no
+  release is yanked, the first-party crates' published versions equal the
+  versions this tree declares, and every candidate's published
+  `rust_version` is `1.85`, at or below the MSRV `1.89`. The three
+  maintained lockfiles were nevertheless refreshed with plain `cargo update`
+  — four packages in the workspace closure (`cpufeatures 0.3.1 -> 0.3.2`,
+  `hybrid-array 0.4.15 -> 0.4.16`, `hyper-util 0.1.21 -> 0.1.22`,
+  `rand 0.10.4 -> 0.10.5`) and `hyper-util 0.1.21 -> 0.1.22` in the wheel
+  and fuzz closures — because every affected requirement is a caret range, so
+  consumers resolve `hyper-util 0.1.22` regardless, and the tested closure
+  must match the resolved one. Shared package identities stay aligned across
+  all three lockfiles, the `rustls 0.23.46` floor and MSRV 1.89 are intact,
+  and no manifest requirement, product version, public API, capability,
+  behavior, or support tier changed. No publication and no version bump.
+
 - **Corrective release procedure, packaging parity, and dependency floors
   (Plan 343).** The five procedure and hygiene findings Milestone 342's
   readiness review left open are discharged. The release procedure now
