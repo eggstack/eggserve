@@ -254,7 +254,7 @@ async fn denylisted_application_headers_do_not_survive() {
 }
 
 #[tokio::test]
-async fn minimal_fingerprint_preset_strips_powered_by() {
+async fn minimal_fingerprint_preset_suppresses_date_and_strips_powered_by() {
     let config = Arc::new(
         RuntimeConfig::builder()
             .response_policy(ResponsePolicy::minimal_fingerprint())
@@ -272,7 +272,7 @@ async fn minimal_fingerprint_preset_strips_powered_by() {
         "got: {raw}"
     );
     assert_eq!(count_header(&raw, "server"), 0);
-    assert_eq!(count_header(&raw, "date"), 1);
+    assert_eq!(count_header(&raw, "date"), 0);
 }
 
 #[tokio::test]

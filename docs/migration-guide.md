@@ -262,6 +262,15 @@ transfer successful service-response Date/Server ownership through
 minimal-fingerprint profile (minimizes signals, does not claim
 un-fingerprintability).
 
+## Plan 346: opt-in static eepsite origin
+
+`ResponsePolicy::minimal_fingerprint()` now omits `Date`; standard runtime
+defaults are unchanged. Existing callers that intentionally emit `Date` with
+the minimal preset must set `DatePolicy::SystemClock` or a trusted
+`DatePolicy::Custom` explicitly. Use
+[`StaticEepsite`](deployment.md#opt-in-static-eepsite-origin) for the
+caller-owned, static-only HTTP/1 profile.
+
 ## Plan 173: octet-preserving canonical HTTP metadata
 
 `HeaderValue` is now byte-preserving. `as_str() -> &str` (infallible) is
