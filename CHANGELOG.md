@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+- **Opt-in static eepsite origin (Plan 346).** The Rust minimal-fingerprint
+  policy now suppresses `Date`; standard defaults are unchanged.
+  `StaticEepsite` pairs it with confined static serving without a TCP listener
+  and adds an offline HTTP/1 wire privacy regression gate.
+
 ## 0.5.3 — published 2026-12-10 (Plans 343–345)
 
 Published on 2026-12-10 by Plan 345 from tag `v0.5.3`. The Rust line is

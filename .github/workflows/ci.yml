@@ -103,6 +103,8 @@ jobs:
           toolchain: stable
       - name: Clippy
         run: cargo clippy --workspace --lib --bins --tests -- -D warnings
+      - name: Static eepsite offline privacy gate
+        run: cargo test --locked -p eggserve-core --test static_eepsite_privacy
       - name: Workspace tests
         run: cargo test --workspace
       - name: HTTP interop and Tower qualification

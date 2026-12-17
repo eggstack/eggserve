@@ -3182,6 +3182,7 @@ PLAN225_CORE_MODULE_INVENTORY = frozenset(
         "server/response_policy.rs",
         "server/runtime.rs",
         "server/service.rs",
+        "server/static_eepsite.rs",  # Plan 346: leaf-policy composition only
         "server/static_service.rs",
         "server/tower.rs",
         "tls.rs",

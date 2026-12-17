@@ -191,15 +191,14 @@ impl ResponsePolicy {
     /// identity, rate limiting, and network abuse prevention; this profile
     /// is origin resource/privacy hardening only.
     ///
-    /// Defaults: `Server` suppressed, system-clock `Date` (override with a
-    /// caller-supplied [`DatePolicy::Custom`] provider when a
-    /// network-adjusted clock exists, or explicit [`DatePolicy::Suppress`]
-    /// as a documented RFC tradeoff), obvious identifiers stripped, minimal
-    /// errors.
+    /// Suppresses `Server` and `Date`, strips `X-Powered-By`, and uses generic
+    /// errors. [`DatePolicy::Suppress`] is an explicit RFC 9110 tradeoff. Set
+    /// [`DatePolicy::SystemClock`] or a suitable [`DatePolicy::Custom`] clock
+    /// explicitly if the deployment requires a `Date` header.
     pub fn minimal_fingerprint() -> Self {
         Self {
             server_identification: None,
-            date_policy: DatePolicy::SystemClock,
+            date_policy: DatePolicy::Suppress,
             stripped_response_headers: minimal_fingerprint_stripped_headers(),
             error_policy: ErrorRepresentationPolicy::Minimal,
         }
@@ -238,8 +237,9 @@ mod tests {
     }
 
     #[test]
-    fn minimal_fingerprint_strips_powered_by() {
+    fn minimal_fingerprint_suppresses_date_and_strips_powered_by() {
         let policy = ResponsePolicy::minimal_fingerprint();
+        assert!(matches!(policy.date_policy, DatePolicy::Suppress));
         assert_eq!(policy.server_identification, None);
         assert!(policy
             .stripped_response_headers
