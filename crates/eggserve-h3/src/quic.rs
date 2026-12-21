@@ -31,12 +31,44 @@ pub fn load_quic_server_config(
     // `eggnet_tls`'s provider note and `docs/dependency-policy.md`.
     #[allow(deprecated)]
     let provider = rustls::crypto::ring::default_provider();
-    let mut tls = rustls::ServerConfig::builder_with_provider(Arc::new(provider))
+    let tls = rustls::ServerConfig::builder_with_provider(Arc::new(provider))
         .with_protocol_versions(&[&rustls::version::TLS13])
         .map_err(|e| TlsError::InvalidCryptoProvider(e.to_string()))?
         .with_no_client_auth()
         .with_single_cert(certs, key)
         .map_err(|e| TlsError::InvalidKey(e.to_string()))?;
+    assemble_quic_server(tls, config)
+}
+
+/// Build single-identity HTTP/3 transport with the shared strict hybrid TLS policy.
+///
+/// Uses the supplied validated identity, advertises only H3, and does not
+/// enable client authentication or accept 0-RTT. The ordinary loader is unchanged.
+///
+/// # Errors
+/// Returns an error for invalid identity or transport configuration.
+#[cfg(feature = "pqc")]
+pub fn require_hybrid_quic_config(
+    certs: Vec<rustls::pki_types::CertificateDer<'static>>,
+    key: rustls::pki_types::PrivateKeyDer<'static>,
+    config: &Http3Config,
+) -> Result<quinn::ServerConfig, eggnet_tls::TlsError> {
+    let tls = eggnet_tls::pqc::require_hybrid_server_config(
+        certs,
+        key,
+        eggnet_tls::ClientAuthMode::Disabled,
+        &[],
+        vec![],
+    )?;
+    assemble_quic_server(tls, config)
+}
+
+fn assemble_quic_server(
+    mut tls: rustls::ServerConfig,
+    config: &Http3Config,
+) -> Result<quinn::ServerConfig, eggnet_tls::TlsError> {
+    use eggnet_tls::TlsError;
+
     tls.alpn_protocols = vec![b"h3".to_vec()];
     tls.max_early_data_size = 0;
     let crypto = quinn::crypto::rustls::QuicServerConfig::try_from(Arc::new(tls))

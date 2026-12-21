@@ -17,6 +17,7 @@ workspace = true
 
 [features]
 default = []
+pqc = ["eggnet-tls/pqc", "quinn/rustls-aws-lc-rs"]
 
 [dependencies]
 # Keep this compatibility set together. These are intentionally direct here,
