@@ -1,0 +1,66 @@
+name: Eggnet TLS unpublished package rehearsal
+on:
+  push:
+    branches: [work/eggnet-tls-package-qualification]
+permissions:
+  contents: read
+jobs:
+  package:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
+        with:
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@fa04a1451ff1842e2626ccb99004d0195b455a88
+        with:
+          toolchain: "1.89.0"
+      - name: Verify source and build the unpublished crate
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD^)" = 5d4a008020fe88397c712c2adc1ae72fd3944a98
+          test "$(git diff --name-only HEAD^ HEAD)" = .github/workflows/eggnet-tls-package-qualification.yml
+          cargo package --locked -p eggnet-tls
+          archive="$(find target/package -maxdepth 1 -name 'eggnet-tls-*.crate' -print)"
+          test -f "$archive"
+          sha256sum "$archive"
+          export PACKAGE_DIR="$RUNNER_TEMP/package"
+          mkdir -p "$PACKAGE_DIR"
+          tar -xzf "$archive" -C "$PACKAGE_DIR"
+          echo "PACKAGE=$(find "$PACKAGE_DIR" -mindepth 1 -maxdepth 1 -type d)" >> "$GITHUB_ENV"
+      - name: Verify packaged tests and a separate consuming project
+        run: |
+          set -euo pipefail
+          test -f "$PACKAGE/src/pqc.rs"
+          test -f "$PACKAGE/tests/pqc_provider.rs"
+          cargo test --locked --manifest-path "$PACKAGE/Cargo.toml" --features pqc --test pqc_provider -- --nocapture | tee "$RUNNER_TEMP/package-test.log"
+          grep -F 'test ambient_ring_does_not_override_hybrid_or_prevent_classical_interop ... ok' "$RUNNER_TEMP/package-test.log"
+          grep -F 'test require_hybrid_rejects_classical_and_repeats_full_tls13_handshakes ... ok' "$RUNNER_TEMP/package-test.log"
+          consumer="$RUNNER_TEMP/consumer"
+          mkdir -p "$consumer/src"
+          cat > "$consumer/Cargo.toml" <<EOF
+          [package]
+          name = "package-consumer"
+          version = "0.0.0"
+          edition = "2021"
+          publish = false
+          [features]
+          pqc = ["eggnet-tls/pqc"]
+          [dependencies]
+          eggnet-tls = { path = "$PACKAGE", default-features = false }
+          EOF
+          cat > "$consumer/src/main.rs" <<'RS'
+          fn main() {
+              let _ = eggnet_tls::TlsServerConfig::builder();
+              #[cfg(feature = "pqc")]
+              {
+                  let provider = eggnet_tls::pqc::prefer_hybrid_provider();
+                  assert_eq!(format!("{:?}", provider.kx_groups[0].name()), "X25519MLKEM768");
+                  let strict = eggnet_tls::pqc::require_hybrid_client_config(Default::default(), None)
+                      .expect("strict client config from packaged crate");
+                  assert!(!strict.enable_early_data);
+              }
+          }
+          RS
+          cargo run --manifest-path "$consumer/Cargo.toml" --no-default-features
+          cargo run --locked --manifest-path "$consumer/Cargo.toml" --features pqc
