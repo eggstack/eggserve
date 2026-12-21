@@ -195,3 +195,59 @@ async fn require_hybrid_rejects_classical_and_repeats_full_tls13_handshakes() {
         "expected an explicit no-common-group refusal: {server_error:?}",
     );
 }
+
+#[tokio::test]
+async fn strict_hybrid_sni_reload_preserves_policy() {
+    use eggnet_tls::{TlsError, TlsReloadHandle, TlsServerConfig};
+
+    let build = |strict: bool| {
+        let pair = rcgen::KeyPair::generate().unwrap();
+        let params = rcgen::CertificateParams::new(vec!["provider.test".into()]).unwrap();
+        let cert: CertificateDer<'static> = params.self_signed(&pair).unwrap().into();
+        let builder = TlsServerConfig::builder();
+        let builder = if strict { builder.require_hybrid() } else { builder };
+        let snapshot = builder
+            .add_identity(
+                "provider.test",
+                vec![cert.clone()],
+                PrivatePkcs8KeyDer::from(pair.serialize_der()).into(),
+            )
+            .unwrap()
+            .build()
+            .unwrap();
+        (cert, snapshot)
+    };
+    let (old_cert, old_config) = build(true);
+    let (new_cert, new_config) = build(true);
+    let (_, classical) = build(false);
+    let reload = TlsReloadHandle::from_tls_server_config(&old_config);
+    let old = reload.current();
+    assert!(matches!(
+        reload.try_replace_tls_server_config(&classical),
+        Err(TlsError::InvalidTransportConfig(_))
+    ));
+    reload.replace(classical.into_server_config());
+    assert!(Arc::ptr_eq(&reload.current(), &old));
+    reload.try_replace_tls_server_config(&new_config).unwrap();
+    let current = reload.current();
+    assert!(!Arc::ptr_eq(&old, &current));
+
+    let mut roots = RootCertStore::empty();
+    roots.add(old_cert.clone()).unwrap();
+    roots.add(new_cert.clone()).unwrap();
+    let client = Arc::new(
+        eggnet_tls::pqc::require_hybrid_client_config(roots, None).unwrap(),
+    );
+    for (snapshot, expected) in [(old, old_cert), (current, new_cert)] {
+        let (c, s) = raw_handshake(Arc::clone(&client), snapshot).await;
+        let c = c.expect("client handshake");
+        let s = s.expect("server handshake");
+        let cc = c.get_ref().1;
+        assert_eq!(cc.peer_certificates().unwrap()[0], expected);
+        assert_eq!(
+            cc.negotiated_key_exchange_group().unwrap().name(),
+            NamedGroup::X25519MLKEM768
+        );
+        assert_eq!(s.get_ref().1.handshake_kind(), Some(rustls::HandshakeKind::Full));
+    }
+}

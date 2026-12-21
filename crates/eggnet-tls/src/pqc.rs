@@ -21,7 +21,7 @@ pub fn prefer_hybrid_provider() -> Arc<CryptoProvider> {
     Arc::new(provider)
 }
 
-fn require_hybrid_provider() -> Arc<CryptoProvider> {
+pub(crate) fn require_hybrid_provider() -> Arc<CryptoProvider> {
     let mut provider = aws_lc_rs::default_provider();
     provider.kx_groups = vec![X25519MLKEM768];
     Arc::new(provider)
@@ -84,9 +84,13 @@ pub fn require_hybrid_server_config(
         .with_client_cert_verifier(verifier)
         .with_single_cert(chain, key)
         .map_err(|error| crate::TlsError::InvalidKey(error.to_string()))?;
+    apply_strict_server_settings(&mut config);
+    Ok(config)
+}
+
+pub(crate) fn apply_strict_server_settings(config: &mut rustls::ServerConfig) {
     config.send_tls13_tickets = 0;
     config.session_storage = Arc::new(rustls::server::NoServerSessionStorage {});
     config.max_early_data_size = 0;
     config.send_half_rtt_data = false;
-    Ok(config)
 }
