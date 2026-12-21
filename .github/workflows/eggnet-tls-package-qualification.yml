@@ -46,9 +46,10 @@ jobs:
           edition = "2021"
           publish = false
           [features]
-          pqc = ["eggnet-tls/pqc"]
+          pqc = ["eggnet-tls/pqc", "dep:rustls"]
           [dependencies]
           eggnet-tls = { path = "$PACKAGE", default-features = false }
+          rustls = { version = "0.23", default-features = false, optional = true }
           EOF
           cat > "$consumer/src/main.rs" <<'RS'
           fn main() {
@@ -57,7 +58,7 @@ jobs:
               {
                   let provider = eggnet_tls::pqc::prefer_hybrid_provider();
                   assert_eq!(format!("{:?}", provider.kx_groups[0].name()), "X25519MLKEM768");
-                  let strict = eggnet_tls::pqc::require_hybrid_client_config(Default::default(), None)
+                  let strict = eggnet_tls::pqc::require_hybrid_client_config(rustls::RootCertStore::empty(), None)
                       .expect("strict client config from packaged crate");
                   assert!(!strict.enable_early_data);
               }
