@@ -12,14 +12,15 @@ jobs:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
         with:
           persist-credentials: false
+          fetch-depth: 0
       - uses: dtolnay/rust-toolchain@fa04a1451ff1842e2626ccb99004d0195b455a88
         with:
           toolchain: "1.89.0"
       - name: Verify source and build the unpublished crate
         run: |
           set -euo pipefail
-          test "$(git rev-parse HEAD^)" = 5d4a008020fe88397c712c2adc1ae72fd3944a98
-          test "$(git diff --name-only HEAD^ HEAD)" = .github/workflows/eggnet-tls-package-qualification.yml
+          git merge-base --is-ancestor 5d4a008020fe88397c712c2adc1ae72fd3944a98 HEAD
+          test "$(git diff --name-only 5d4a008020fe88397c712c2adc1ae72fd3944a98 HEAD)" = .github/workflows/eggnet-tls-package-qualification.yml
           cargo package --locked -p eggnet-tls
           archive="$(find target/package -maxdepth 1 -name 'eggnet-tls-*.crate' -print)"
           test -f "$archive"
