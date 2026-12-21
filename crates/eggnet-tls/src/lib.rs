@@ -806,6 +806,15 @@ fn build_client_verifier(
     roots: &[CertificateDer<'static>],
     crls: Vec<CertificateRevocationListDer<'static>>,
 ) -> Result<Arc<dyn rustls::server::danger::ClientCertVerifier>, TlsError> {
+    build_client_verifier_with_provider(mode, roots, crls, crypto_provider())
+}
+
+fn build_client_verifier_with_provider(
+    mode: ClientAuthMode,
+    roots: &[CertificateDer<'static>],
+    crls: Vec<CertificateRevocationListDer<'static>>,
+    provider: Arc<rustls::crypto::CryptoProvider>,
+) -> Result<Arc<dyn rustls::server::danger::ClientCertVerifier>, TlsError> {
     use rustls::server::WebPkiClientVerifier;
     match mode {
         ClientAuthMode::Disabled => Ok(WebPkiClientVerifier::no_client_auth()),
@@ -820,7 +829,7 @@ fn build_client_verifier(
                     .map_err(|e| TlsError::InvalidTrustRoots(e.to_string()))?;
             }
             let builder =
-                WebPkiClientVerifier::builder_with_provider(Arc::new(store), crypto_provider());
+                WebPkiClientVerifier::builder_with_provider(Arc::new(store), provider);
             let builder = if crls.is_empty() {
                 builder
             } else {
