@@ -16,6 +16,10 @@ use std::io::Read;
 use std::path::Path;
 use std::sync::{Arc, RwLock};
 
+/// Shared hybrid provider construction, separate from application policy.
+#[cfg(feature = "pqc")]
+pub mod pqc;
+
 use rustls::ServerConfig;
 use rustls_pki_types::pem::PemObject;
 use rustls_pki_types::{CertificateDer, CertificateRevocationListDer, PrivateKeyDer};
