@@ -1,3 +1,5 @@
+//! Native handshake contract for the shared hybrid provider.
+
 #![cfg(feature = "pqc")]
 
 use std::sync::Arc;
@@ -64,7 +66,15 @@ async fn negotiate(
 
 #[tokio::test]
 async fn ambient_ring_does_not_override_hybrid_or_prevent_classical_interop() {
-    ring::default_provider()
+    // Pin the classical peer's single offered group so the test verifies
+    // actual interoperability without assuming ring/AWS-LC preference order.
+    #[allow(deprecated)]
+    let mut classical = ring::default_provider();
+    classical
+        .kx_groups
+        .retain(|group| group.name() == NamedGroup::X25519);
+    assert_eq!(classical.kx_groups.len(), 1);
+    classical
         .install_default()
         .expect("isolated test binary sets ambient ring");
     let ambient = CryptoProvider::get_default().expect("ambient ring").clone();
