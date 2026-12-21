@@ -828,8 +828,7 @@ fn build_client_verifier_with_provider(
                     .add(root.clone())
                     .map_err(|e| TlsError::InvalidTrustRoots(e.to_string()))?;
             }
-            let builder =
-                WebPkiClientVerifier::builder_with_provider(Arc::new(store), provider);
+            let builder = WebPkiClientVerifier::builder_with_provider(Arc::new(store), provider);
             let builder = if crls.is_empty() {
                 builder
             } else {

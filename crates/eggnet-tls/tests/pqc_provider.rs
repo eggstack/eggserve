@@ -149,7 +149,10 @@ async fn require_hybrid_rejects_classical_and_repeats_full_tls13_handshakes() {
         let mut c = c.expect("strict client handshake");
         let mut s = s.expect("strict server handshake");
         let client_conn = c.get_ref().1;
-        assert_eq!(client_conn.protocol_version(), Some(ProtocolVersion::TLSv1_3));
+        assert_eq!(
+            client_conn.protocol_version(),
+            Some(ProtocolVersion::TLSv1_3)
+        );
         assert_eq!(client_conn.handshake_kind(), Some(HandshakeKind::Full));
         assert_eq!(s.get_ref().1.handshake_kind(), Some(HandshakeKind::Full));
         assert_eq!(

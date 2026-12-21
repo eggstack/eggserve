@@ -20,7 +20,7 @@ jobs:
         run: |
           set -euo pipefail
           git merge-base --is-ancestor 5d4a008020fe88397c712c2adc1ae72fd3944a98 HEAD
-          diff -u <(printf '%s\n' .github/workflows/eggnet-tls-package-qualification.yml Cargo.lock Cargo.toml crates/eggserve-python/Cargo.lock) <(git diff --name-only 5d4a008020fe88397c712c2adc1ae72fd3944a98 HEAD)
+          diff -u <(printf '%s\n' .github/workflows/eggnet-tls-package-qualification.yml .github/workflows/shared-pqc-qualification.yml Cargo.lock Cargo.toml crates/eggnet-tls/src/lib.rs crates/eggnet-tls/tests/pqc_provider.rs crates/eggserve-python/Cargo.lock) <(git diff --name-only 5d4a008020fe88397c712c2adc1ae72fd3944a98 HEAD)
           python3 scripts/check-crate-topology.py
           cargo package --locked -p eggnet-tls
           archive="$(find target/package -maxdepth 1 -name 'eggnet-tls-*.crate' -print)"

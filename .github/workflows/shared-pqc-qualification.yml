@@ -1,7 +1,19 @@
 name: Shared eggnet-tls PQC qualification
 on:
   push:
-    branches: [work/eggnet-tls-shared-pqc]
+    branches: [main, work/eggnet-tls-shared-pqc, work/eggnet-tls-release-prep]
+    paths:
+      - 'crates/eggnet-tls/**'
+      - 'Cargo.lock'
+      - 'Cargo.toml'
+      - '.github/workflows/shared-pqc-qualification.yml'
+  pull_request:
+    branches: [main]
+    paths:
+      - 'crates/eggnet-tls/**'
+      - 'Cargo.lock'
+      - 'Cargo.toml'
+      - '.github/workflows/shared-pqc-qualification.yml'
 permissions:
   contents: read
 jobs:
