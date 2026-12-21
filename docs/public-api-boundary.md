@@ -97,6 +97,13 @@ compatibility H1 path to the policy-based driver entry point (separate plans).
 Runtime error metadata, response framing, and the stripped-header denylist
 stay runtime-owned under every ownership configuration.
 
+## Static eepsite embedding (experimental)
+
+[`server::StaticEepsite`](deployment.md#opt-in-static-eepsite-origin) is
+an opt-in composition of the existing H1 runtime and static service. It
+accepts a pinned document root and serves caller-owned byte streams; no
+router dependency, listener, or frontend policy change is implied.
+
 ## Internal modules (not public API)
 
 `response` and other `pub(crate)` helpers are internal. External callers must not depend on them. Types from these modules are re-exported through `primitives` where appropriate. The former `fs`/`path`/MIME modules live once in `eggserve-static`; their deleted core copies must not return.

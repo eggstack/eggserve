@@ -77,10 +77,10 @@ ResponsePolicy
   duplicates). Framing/hop-by-hop/`date`/`content-range` cannot be denylisted;
   runtime-required headers cannot be removed when it would make the response
   invalid. Built-in `minimal_fingerprint()` preset strips `x-powered-by`
-  (plus `Server` suppression); caller extends for project fields. No wildcard.
-- **Profile:** `ResponsePolicy::minimal_fingerprint()` + 
-  `StaticMetadataPolicy::minimal_fingerprint()` + stricter Plan 164 limits is
-  the generic minimal-fingerprint origin. It minimizes gratuitous signals, it
+  (plus `Server` and `Date` suppression); caller extends for project fields. No wildcard.
+- **Profile:** `StaticEepsite` (Plan 346) composes the minimal response and
+  static metadata policies with safe filesystem defaults, a zero request-body
+  limit, and the caller-owned H1 driver. It is opt-in. It minimizes gratuitous signals, it
   does not claim un-fingerprintability. The router/WAF owns rate limiting;
   this is origin hardening only. No I2P types in core.
 

@@ -60,6 +60,7 @@ pub mod listener;
 pub mod proxy;
 pub mod response_policy;
 pub mod service;
+mod static_eepsite;
 pub mod static_service;
 #[cfg(feature = "tower")]
 pub mod tower;
@@ -91,6 +92,7 @@ pub use service::{
     service_fn, service_fn_head, service_fn_with_policy, service_fn_with_tunnel, Service,
     ServiceError, ServiceFn, ServiceFuture, TunnelServiceFn,
 };
+pub use static_eepsite::StaticEepsite;
 pub use static_service::{StaticService, StaticServiceBuilder};
 #[cfg(feature = "tower")]
 pub use tower::{EggserveToTower, TowerAdapterError, TowerToEggserve};

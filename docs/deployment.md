@@ -140,7 +140,6 @@ use eggserve_core::policy::StaticMetadataPolicy;
 let privacy = ResponsePolicy::minimal_fingerprint();
 let config = RuntimeConfig::builder()
     .response_policy(privacy)
-    .date_policy(eggserve_core::server::response_policy::DatePolicy::SystemClock)
     .build()?;
 // Static validators:
 let mut static_policy = eggserve_core::policy::StaticPolicy::safe_default();
@@ -150,10 +149,11 @@ static_policy.static_metadata = StaticMetadataPolicy::minimal_fingerprint();
 Profile composition:
 
 - `Server` suppressed; optional fixed value only (never versions).
-- `Date`: `SystemClock` by default; `Custom(provider)` with a trusted
-  network-adjusted clock is the preferred anonymity-sensitive mode
-  (provider returns a time value, EggServe owns formatting); `Suppress` is an
-  explicit RFC 9110 tradeoff. No fixed/stale or randomized dates.
+- `Date`: the minimal-fingerprint preset suppresses it; the normal runtime
+  default still sends one system-clock `Date`. Omission is an explicit RFC 9110
+  tradeoff. Deployments that require `Date` can explicitly select
+  `SystemClock` or `Custom(provider)` with a trusted clock. Do not substitute
+  fixed, stale, or randomized dates.
 - Denylist (`stripped_response_headers`): validated, post-service, all
   duplicates removed; framing/hop-by-hop/`date`/`content-range` cannot be
   denylisted. Built-in preset strips `x-powered-by`; extend for project
@@ -174,6 +174,23 @@ identity, rate limiting, and tunnel policy; EggServe owns HTTP parsing/framing
 and local resource safety with no I2P-specific types in core. CLI/Python keep
 standards-compliant defaults; advanced policy is Rust-only so the stdlib
 facade does not silently diverge.
+
+### Opt-in static eepsite origin
+
+Rust embedders can use `eggserve_core::server::StaticEepsite` (Plan 346)
+instead of wiring the policies independently. Construct one origin per
+document root, then call `site.serve(stream, &shutdown).await` for each
+already-admitted HTTP/1 stream. No TCP listener is opened; the stream
+supplies neither socket addresses nor an I2P-specific type. Cloning the
+origin shares runtime limits instead of reinitializing them per stream.
+
+This profile serves confined files and index pages via GET/HEAD, disables
+symlinks, dotfiles and listings, sets a zero request-body limit, keeps errors
+generic, and omits `Date`, `Server`, `ETag`, and `Last-Modified`. It does not
+accept a custom app or arbitrary response headers. The embedder still owns
+stream admission, router-generated responses, and tunnel policy. The
+offline CI gate checks origin response bytes, not that the implementation
+or the publisher cannot be identified.
 
 ## Pattern 3: Native TLS
 
