@@ -382,7 +382,14 @@ fn validate_key_pair(
     certs: &[CertificateDer<'static>],
     key: &PrivateKeyDer<'static>,
 ) -> Result<(), TlsError> {
-    let provider = crypto_provider();
+    validate_key_pair_with_provider(certs, key, &crypto_provider())
+}
+
+fn validate_key_pair_with_provider(
+    certs: &[CertificateDer<'static>],
+    key: &PrivateKeyDer<'static>,
+    provider: &rustls::crypto::CryptoProvider,
+) -> Result<(), TlsError> {
     let signing_key = provider
         .key_provider
         .load_private_key(key.clone_key())
@@ -534,6 +541,7 @@ impl rustls::server::ResolvesServerCert for SniResolver {
 #[derive(Debug, Clone)]
 pub struct TlsServerConfig {
     config: Arc<ServerConfig>,
+    strict_hybrid: bool,
     identities: Vec<String>,
     has_default: bool,
     client_auth: ClientAuthMode,
@@ -580,6 +588,7 @@ impl TlsServerConfig {
 /// Builder for [`TlsServerConfig`].
 #[derive(Debug, Default)]
 pub struct TlsServerConfigBuilder {
+    strict_hybrid: bool,
     identities: Vec<(String, Vec<CertificateDer<'static>>, PrivateKeyDer<'static>)>,
     default: Option<(Vec<CertificateDer<'static>>, PrivateKeyDer<'static>)>,
     client_auth: ClientAuthMode,
@@ -596,6 +605,25 @@ impl TlsServerConfigBuilder {
             http2: cfg!(feature = "http2"),
             ..Default::default()
         }
+    }
+
+    /// Require TLS 1.3 with hybrid X25519MLKEM768 for each handshake.
+    ///
+    /// Select this before adding identities so the selected provider validates
+    /// them. Existing SNI, client authentication and ALPN settings still apply.
+    #[cfg(feature = "pqc")]
+    #[must_use]
+    pub fn require_hybrid(mut self) -> Self {
+        self.strict_hybrid = true;
+        self
+    }
+
+    fn selected_provider(&self) -> Arc<rustls::crypto::CryptoProvider> {
+        #[cfg(feature = "pqc")]
+        if self.strict_hybrid {
+            return pqc::require_hybrid_provider();
+        }
+        crypto_provider()
     }
 
     /// Advertise H2 before HTTP/1.1 when `true` (default follows the crate
@@ -643,7 +671,7 @@ impl TlsServerConfigBuilder {
                 "certificate chain too long (max {MAX_IDENTITY_CHAIN})"
             )));
         }
-        validate_key_pair(&certs, &key)?;
+        validate_key_pair_with_provider(&certs, &key, &self.selected_provider())?;
         self.identities.push((normalized, certs, key));
         Ok(self)
     }
@@ -662,7 +690,7 @@ impl TlsServerConfigBuilder {
                 "certificate chain too long (max {MAX_IDENTITY_CHAIN})"
             )));
         }
-        validate_key_pair(&certs, &key)?;
+        validate_key_pair_with_provider(&certs, &key, &self.selected_provider())?;
         self.default = Some((certs, key));
         Ok(self)
     }
@@ -743,7 +771,7 @@ impl TlsServerConfigBuilder {
         if self.client_auth != ClientAuthMode::Disabled && self.roots.is_empty() {
             return Err(TlsError::TrustRootsRequired);
         }
-        let provider = crypto_provider();
+        let provider = self.selected_provider();
         let mut exact: HashMap<String, Arc<rustls::sign::CertifiedKey>> = HashMap::new();
         let mut wildcards: Vec<(String, Arc<rustls::sign::CertifiedKey>)> = Vec::new();
         let mut identity_names: Vec<String> = Vec::new();
@@ -781,32 +809,39 @@ impl TlsServerConfigBuilder {
             wildcards,
             default,
         });
-        let verifier = build_client_verifier(self.client_auth, &self.roots, self.crls)?;
-        let mut config = ServerConfig::builder_with_provider(crypto_provider())
-            .with_safe_default_protocol_versions()
+        let verifier = build_client_verifier_with_provider(
+            self.client_auth,
+            &self.roots,
+            self.crls,
+            Arc::clone(&provider),
+        )?;
+        let builder = ServerConfig::builder_with_provider(provider);
+        let builder = if self.strict_hybrid {
+            builder.with_protocol_versions(&[&rustls::version::TLS13])
+        } else {
+            builder.with_safe_default_protocol_versions()
+        };
+        let mut config = builder
             .map_err(|e| TlsError::InvalidCryptoProvider(e.to_string()))?
             .with_client_cert_verifier(verifier)
             .with_cert_resolver(resolver);
         let alpn = self.alpn.unwrap_or_else(|| http_alpn_protocols(self.http2));
         config.alpn_protocols = alpn.clone();
         config.max_early_data_size = 0;
+        #[cfg(feature = "pqc")]
+        if self.strict_hybrid {
+            pqc::apply_strict_server_settings(&mut config);
+        }
         identity_names.sort();
         Ok(TlsServerConfig {
             config: Arc::new(config),
+            strict_hybrid: self.strict_hybrid,
             identities: identity_names,
             has_default,
             client_auth: self.client_auth,
             alpn,
         })
     }
-}
-
-fn build_client_verifier(
-    mode: ClientAuthMode,
-    roots: &[CertificateDer<'static>],
-    crls: Vec<CertificateRevocationListDer<'static>>,
-) -> Result<Arc<dyn rustls::server::danger::ClientCertVerifier>, TlsError> {
-    build_client_verifier_with_provider(mode, roots, crls, crypto_provider())
 }
 
 fn build_client_verifier_with_provider(
@@ -858,6 +893,7 @@ fn build_client_verifier_with_provider(
 #[derive(Clone, Debug)]
 pub struct TlsReloadHandle {
     inner: Arc<RwLock<Arc<ServerConfig>>>,
+    require_validated_hybrid: bool,
 }
 
 impl TlsReloadHandle {
@@ -865,12 +901,18 @@ impl TlsReloadHandle {
     pub fn new(initial: Arc<ServerConfig>) -> Self {
         Self {
             inner: Arc::new(RwLock::new(initial)),
+            require_validated_hybrid: false,
         }
     }
 
-    /// Create a handle from a validated [`TlsServerConfig`].
+    /// Create a handle from a validated TLS snapshot.
+    ///
+    /// A strict hybrid initial snapshot pins that policy for later updates.
     pub fn from_tls_server_config(config: &TlsServerConfig) -> Self {
-        Self::new(config.into_server_config())
+        Self {
+            inner: Arc::new(RwLock::new(config.into_server_config())),
+            require_validated_hybrid: config.strict_hybrid,
+        }
     }
 
     /// Current snapshot for the next handshake (cheap `Arc` clone).
@@ -883,18 +925,39 @@ impl TlsReloadHandle {
 
     /// Atomically replace the snapshot for new handshakes.
     ///
-    /// Existing connections are unaffected. Never fails; the caller must
-    /// validate via [`TlsServerConfigBuilder::build`] before calling so a
-    /// failed build cannot corrupt live state.
+    /// Existing connections are unaffected. Raw replacements are ignored
+    /// on handles pinned to a strict hybrid policy.
     pub fn replace(&self, next: Arc<ServerConfig>) {
+        if self.require_validated_hybrid {
+            return;
+        }
         if let Ok(mut guard) = self.inner.write() {
             *guard = next;
         }
     }
 
-    /// Replace from a validated [`TlsServerConfig`].
+    /// Replace a validated configuration, ignoring rejected updates.
     pub fn replace_tls_server_config(&self, next: &TlsServerConfig) {
-        self.replace(next.into_server_config());
+        drop(self.try_replace_tls_server_config(next));
+    }
+
+    /// Replace a validated configuration while preserving any pinned policy.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error on a non-strict replacement of a strict handle, or
+    /// if the reload lock is poisoned.
+    pub fn try_replace_tls_server_config(&self, next: &TlsServerConfig) -> Result<(), TlsError> {
+        if self.require_validated_hybrid && !next.strict_hybrid {
+            return Err(TlsError::InvalidTransportConfig(
+                "strict hybrid reload requires a strict hybrid snapshot".into(),
+            ));
+        }
+        let mut current = self.inner.write().map_err(|_| {
+            TlsError::InvalidTransportConfig("TLS reload lock is poisoned".into())
+        })?;
+        *current = next.into_server_config();
+        Ok(())
     }
 }
 
