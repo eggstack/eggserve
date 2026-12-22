@@ -528,7 +528,10 @@ async fn strict_hybrid_tcp_serves_http_and_refuses_classical_only() {
     .expect("hybrid handshake budget")
     .expect("hybrid handshake");
     let negotiated = tls.get_ref().1;
-    assert_eq!(negotiated.protocol_version(), Some(ProtocolVersion::TLSv1_3));
+    assert_eq!(
+        negotiated.protocol_version(),
+        Some(ProtocolVersion::TLSv1_3)
+    );
     assert_eq!(negotiated.alpn_protocol(), Some(b"http/1.1".as_slice()));
     assert_eq!(
         negotiated.negotiated_key_exchange_group().unwrap().name(),
@@ -641,7 +644,10 @@ async fn actual_tls_listener_rotates_strict_sni_identity_without_downgrade() {
         assert!(reload.try_replace_tls_server_config(&classical).is_err());
         reload.replace(classical.into_server_config());
         let unchanged = connect().await;
-        assert_eq!(unchanged.get_ref().1.peer_certificates().unwrap()[0], old_cert);
+        assert_eq!(
+            unchanged.get_ref().1.peer_certificates().unwrap()[0],
+            old_cert
+        );
         drop(unchanged);
         reload.try_replace_tls_server_config(&new).unwrap();
         let mut after = connect().await;

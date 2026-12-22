@@ -24,30 +24,54 @@ async fn strict_hybrid_serves_h3_and_rejects_classical_or_untrusted_clients() {
         let cfg = Arc::new(Http3Config::default());
         let strict = eggserve_h3::quic::require_hybrid_quic_config(vec![cert.clone()], key, &cfg)
             .expect("strict server config");
-        let endpoint = eggserve_h3::server_endpoint(strict, "127.0.0.1:0".parse().unwrap()).unwrap();
+        let endpoint =
+            eggserve_h3::server_endpoint(strict, "127.0.0.1:0".parse().unwrap()).unwrap();
         let addr = endpoint.local_addr().unwrap();
         let (stop, shutdown) = broadcast::channel(1);
         let permit = || Arc::new(Semaphore::new(8));
         let server = tokio::spawn(eggserve_h3::accept_loop(
-            endpoint, addr, Arc::new(RuntimeConfig::default()), cfg, OpsContext::default(),
-            permit(), permit(), permit(), permit(), shutdown,
-            service_fn_head(|_| Box::pin(async {
-                Ok(Response::builder().status(StatusCode::OK)
-                    .body(ResponseBody::Bytes(b"ok".to_vec())).unwrap())
-            })),
+            endpoint,
+            addr,
+            Arc::new(RuntimeConfig::default()),
+            cfg,
+            OpsContext::default(),
+            permit(),
+            permit(),
+            permit(),
+            permit(),
+            shutdown,
+            service_fn_head(|_| {
+                Box::pin(async {
+                    Ok(Response::builder()
+                        .status(StatusCode::OK)
+                        .body(ResponseBody::Bytes(b"ok".to_vec()))
+                        .unwrap())
+                })
+            }),
         ));
         let client = quinn::Endpoint::client("127.0.0.1:0".parse().unwrap()).unwrap();
         let mut roots = rustls::RootCertStore::empty();
         roots.add(cert).unwrap();
         let tls = eggnet_tls::pqc::require_hybrid_client_config(roots.clone(), None).unwrap();
-        let conn = client.connect_with(client_config(tls), addr, "localhost").unwrap().await.unwrap();
-        let (mut driver, mut send) = h3::client::new(h3_quinn::Connection::new(conn.clone())).await.unwrap();
-        let h3_driver = tokio::spawn(async move {
-            std::future::poll_fn(|cx| driver.poll_close(cx)).await
-        });
-        let mut stream = send.send_request(
-            hyper::Request::builder().uri("https://localhost/").body(()).unwrap()
-        ).await.unwrap();
+        let conn = client
+            .connect_with(client_config(tls), addr, "localhost")
+            .unwrap()
+            .await
+            .unwrap();
+        let (mut driver, mut send) = h3::client::new(h3_quinn::Connection::new(conn.clone()))
+            .await
+            .unwrap();
+        let h3_driver =
+            tokio::spawn(async move { std::future::poll_fn(|cx| driver.poll_close(cx)).await });
+        let mut stream = send
+            .send_request(
+                hyper::Request::builder()
+                    .uri("https://localhost/")
+                    .body(())
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
         stream.finish().await.unwrap();
         assert_eq!(stream.recv_response().await.unwrap().status(), 200);
         assert!(stream.recv_data().await.unwrap().is_some());
@@ -56,14 +80,30 @@ async fn strict_hybrid_serves_h3_and_rejects_classical_or_untrusted_clients() {
 
         #[allow(deprecated)]
         let mut classical = rustls::crypto::ring::default_provider();
-        classical.kx_groups.retain(|g| g.name() == rustls::NamedGroup::X25519);
+        classical
+            .kx_groups
+            .retain(|g| g.name() == rustls::NamedGroup::X25519);
         let tls = rustls::ClientConfig::builder_with_provider(Arc::new(classical))
-            .with_protocol_versions(&[&rustls::version::TLS13]).unwrap()
-            .with_root_certificates(roots).with_no_client_auth();
-        assert!(client.connect_with(client_config(tls), addr, "localhost").unwrap().await.is_err());
-        let tls = eggnet_tls::pqc::require_hybrid_client_config(rustls::RootCertStore::empty(), None).unwrap();
-        assert!(client.connect_with(client_config(tls), addr, "localhost").unwrap().await.is_err());
+            .with_protocol_versions(&[&rustls::version::TLS13])
+            .unwrap()
+            .with_root_certificates(roots)
+            .with_no_client_auth();
+        assert!(client
+            .connect_with(client_config(tls), addr, "localhost")
+            .unwrap()
+            .await
+            .is_err());
+        let tls =
+            eggnet_tls::pqc::require_hybrid_client_config(rustls::RootCertStore::empty(), None)
+                .unwrap();
+        assert!(client
+            .connect_with(client_config(tls), addr, "localhost")
+            .unwrap()
+            .await
+            .is_err());
         stop.send(()).unwrap();
         server.await.unwrap();
-    }).await.expect("H3 test must terminate");
+    })
+    .await
+    .expect("H3 test must terminate");
 }
