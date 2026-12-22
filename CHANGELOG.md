@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- **eggnet-tls 0.2.7 (publication candidate, not yet published).** Adds an
+  optional AWS-LC hybrid key-exchange policy, strict TLS 1.3 constructors and
+  validated strict SNI reload. Legacy ring-backed defaults are unchanged.
+  Hybrid key exchange does not imply post-quantum certificate authentication,
+  FIPS validation, or CNSA 2.0 compliance.
+
 - **Opt-in static eepsite origin (Plan 346).** The Rust minimal-fingerprint
   policy now suppresses `Date`; standard defaults are unchanged.
   `StaticEepsite` pairs it with confined static serving without a TCP listener

@@ -1,7 +1,7 @@
 name: Eggnet TLS unpublished package rehearsal
 on:
   push:
-    branches: [work/eggnet-tls-release-prep, work/eggnet-tls-strict-sni-merge]
+    branches: [work/eggnet-tls-release-prep, work/eggnet-tls-strict-sni-merge, work/eggnet-tls-publication-review]
 permissions:
   contents: read
 jobs:
@@ -20,7 +20,9 @@ jobs:
         run: |
           set -euo pipefail
           git merge-base --is-ancestor 5d4a008020fe88397c712c2adc1ae72fd3944a98 HEAD
-          if [[ "$GITHUB_REF_NAME" == "work/eggnet-tls-strict-sni-merge" ]]; then
+          if [[ "$GITHUB_REF_NAME" == "work/eggnet-tls-publication-review" ]]; then
+            git diff --exit-code 700565fe4d44ec24abbac2189c22bee6a676982f HEAD -- crates/eggnet-tls/src crates/eggnet-tls/tests Cargo.toml Cargo.lock crates/eggserve-python/Cargo.lock
+          elif [[ "$GITHUB_REF_NAME" == "work/eggnet-tls-strict-sni-merge" ]]; then
             git diff --exit-code 9c4be38d0e956298236ac6a004ad149729f00ada HEAD -- Cargo.toml Cargo.lock crates/eggserve-python/Cargo.lock
           else
             diff -u <(printf '%s\n' .github/workflows/eggnet-tls-package-qualification.yml .github/workflows/shared-pqc-qualification.yml Cargo.lock Cargo.toml crates/eggnet-tls/src/lib.rs crates/eggnet-tls/tests/pqc_provider.rs crates/eggserve-python/Cargo.lock) <(git diff --name-only 5d4a008020fe88397c712c2adc1ae72fd3944a98 HEAD)
@@ -40,10 +42,38 @@ jobs:
           set -euo pipefail
           test -f "$PACKAGE/src/pqc.rs"
           test -f "$PACKAGE/tests/pqc_provider.rs"
+          test -f "$PACKAGE/LICENSE"
+          if [[ "$GITHUB_REF_NAME" == "work/eggnet-tls-publication-review" ]]; then
+            test -f "$PACKAGE/README.md"
+            cmp crates/eggnet-tls/README.md "$PACKAGE/README.md"
+            cmp crates/eggnet-tls/LICENSE "$PACKAGE/LICENSE"
+            python3 - <<'PY'
+          import json, urllib.request
+          with urllib.request.urlopen("https://index.crates.io/eg/gn/eggnet-tls", timeout=15) as resp:
+              versions = [json.loads(line)["vers"] for line in resp]
+          assert "0.2.6" in versions, "Expected published predecessor absent"
+          assert "0.2.7" not in versions, "0.2.7 already exists; do not publish again"
+          print("Registry index: 0.2.6 exists; 0.2.7 available at time of check")
+          PY
+            python3 - "$PACKAGE/Cargo.toml" <<'PY'
+          import sys, tomllib
+          with open(sys.argv[1], "rb") as f:
+              manifest = tomllib.load(f)
+          p = manifest["package"]
+          assert p["name"] == "eggnet-tls" and p["version"] == "0.2.7"
+          assert p["license"] == "MIT" and p["readme"] == "README.md"
+          assert p["rust-version"] == "1.89"
+          assert manifest["features"]["default"] == []
+          assert manifest["features"]["pqc"] == ["rustls/aws_lc_rs"]
+          assert set(manifest["dependencies"]) == {"rustls", "rustls-pki-types"}
+          assert all("path" not in d and "git" not in d for d in manifest["dependencies"].values())
+          print("Verified packaged metadata, leaf dependencies and opt-in PQC")
+          PY
+          fi
           cargo test --locked --manifest-path "$PACKAGE/Cargo.toml" --features pqc --test pqc_provider -- --nocapture | tee "$RUNNER_TEMP/package-test.log"
           grep -F 'test ambient_ring_does_not_override_hybrid_or_prevent_classical_interop ... ok' "$RUNNER_TEMP/package-test.log"
           grep -F 'test require_hybrid_rejects_classical_and_repeats_full_tls13_handshakes ... ok' "$RUNNER_TEMP/package-test.log"
-          if [[ "$GITHUB_REF_NAME" == "work/eggnet-tls-strict-sni-merge" ]]; then
+          if [[ "$GITHUB_REF_NAME" != "work/eggnet-tls-release-prep" ]]; then
             grep -F 'test strict_hybrid_sni_reload_preserves_policy ... ok' "$RUNNER_TEMP/package-test.log"
           fi
           consumer="$RUNNER_TEMP/consumer"
