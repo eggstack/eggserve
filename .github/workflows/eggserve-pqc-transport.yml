@@ -40,6 +40,9 @@ jobs:
       - uses: dtolnay/rust-toolchain@fa04a1451ff1842e2626ccb99004d0195b455a88
         with:
           toolchain: "1.89.0"
+      - name: Topology guard regression suite
+        if: runner.os == 'Linux'
+        run: python3 scripts/check-crate-topology.py --self-test
       - name: Actual TCP listener and SNI reload
         run: |
           set -o pipefail
