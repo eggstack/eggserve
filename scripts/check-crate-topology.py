@@ -2812,6 +2812,13 @@ def check_plan219_confinement() -> int:
     return 0
 
 
+def has_rust_identifier(text: str, identifier: str) -> bool:
+    """Match an entire Rust identifier, not a fragment of another name."""
+    import re
+
+    return bool(re.search(r"\b" + re.escape(identifier) + r"\b", text))
+
+
 def check_plan220_h3_extraction() -> int:
     """Enforce Plan 220 H3 adapter extraction.
 
@@ -2948,7 +2955,7 @@ def check_plan220_h3_extraction() -> int:
         )
         return 1
     for second in ("TransportConfig", "with_single_cert", "QuicServerConfig"):
-        if second in code_lines(core_tls):
+        if has_rust_identifier(code_lines(core_tls), second):
             print(
                 f"eggserve-core tls keeps a second QUIC `{second}` "
                 "(Plan 220: H3-owned assembly only)",
@@ -3329,6 +3336,18 @@ def run_self_tests() -> int:
     check("rule-inventory-wired", bool(defined) and defined <= called)
 
     # 2. Pure predicates fail closed on synthetic inputs.
+    check(
+        "plan220-transport-error-is-not-a-second-quic-config",
+        not has_rust_identifier("TlsError::InvalidTransportConfig(msg)", "TransportConfig"),
+    )
+    for marker, source in (
+        ("TransportConfig", "quinn::TransportConfig::default()"),
+        ("TransportConfig", "use quinn::TransportConfig;"),
+        ("QuicServerConfig", "quinn::crypto::rustls::QuicServerConfig::try_from(tls)"),
+        ("with_single_cert", "builder.with_single_cert(certs, key)"),
+    ):
+        check("plan220-reject-" + source, has_rust_identifier(source, marker))
+
     check(
         "forbidden-deps-pass",
         check_forbidden_deps("t", {"a"}, {"b"}, "why") == 0,
