@@ -16,6 +16,10 @@ use std::io::Read;
 use std::path::Path;
 use std::sync::{Arc, RwLock};
 
+/// Shared hybrid provider construction, separate from application policy.
+#[cfg(feature = "pqc")]
+pub mod pqc;
+
 use rustls::ServerConfig;
 use rustls_pki_types::pem::PemObject;
 use rustls_pki_types::{CertificateDer, CertificateRevocationListDer, PrivateKeyDer};
@@ -802,6 +806,15 @@ fn build_client_verifier(
     roots: &[CertificateDer<'static>],
     crls: Vec<CertificateRevocationListDer<'static>>,
 ) -> Result<Arc<dyn rustls::server::danger::ClientCertVerifier>, TlsError> {
+    build_client_verifier_with_provider(mode, roots, crls, crypto_provider())
+}
+
+fn build_client_verifier_with_provider(
+    mode: ClientAuthMode,
+    roots: &[CertificateDer<'static>],
+    crls: Vec<CertificateRevocationListDer<'static>>,
+    provider: Arc<rustls::crypto::CryptoProvider>,
+) -> Result<Arc<dyn rustls::server::danger::ClientCertVerifier>, TlsError> {
     use rustls::server::WebPkiClientVerifier;
     match mode {
         ClientAuthMode::Disabled => Ok(WebPkiClientVerifier::no_client_auth()),
@@ -815,8 +828,7 @@ fn build_client_verifier(
                     .add(root.clone())
                     .map_err(|e| TlsError::InvalidTrustRoots(e.to_string()))?;
             }
-            let builder =
-                WebPkiClientVerifier::builder_with_provider(Arc::new(store), crypto_provider());
+            let builder = WebPkiClientVerifier::builder_with_provider(Arc::new(store), provider);
             let builder = if crls.is_empty() {
                 builder
             } else {
