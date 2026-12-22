@@ -1,0 +1,22 @@
+name: EggServe actual strict SNI listener
+on:
+  push:
+    branches: [work/shared-pqc-real-sni-listener]
+permissions:
+  contents: read
+jobs:
+  tcp:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
+        with:
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@fa04a1451ff1842e2626ccb99004d0195b455a88
+        with:
+          toolchain: "1.89.0"
+      - name: Verify strict SNI reload on the actual TCP listener
+        run: |
+          set -o pipefail
+          cargo test --locked -p eggserve-core --features tls-pqc --test tls_service_parity actual_tls_listener_rotates_strict_sni_identity_without_downgrade -- --exact | tee "${RUNNER_TEMP}/sni.log"
+          grep -F 'test actual_tls_listener_rotates_strict_sni_identity_without_downgrade ... ok' "${RUNNER_TEMP}/sni.log"

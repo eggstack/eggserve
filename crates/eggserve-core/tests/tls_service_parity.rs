@@ -471,3 +471,95 @@ async fn tls_and_plaintext_same_service_dispatch_path() {
         "both plaintext and TLS should have invoked the service"
     );
 }
+
+#[cfg(feature = "tls-pqc")]
+#[tokio::test]
+async fn actual_tls_listener_rotates_strict_sni_identity_without_downgrade() {
+    use eggserve_core::tls::{pqc, TlsReloadHandle, TlsServerConfig};
+    use rustls::pki_types::{CertificateDer, ServerName};
+    use rustls::{NamedGroup, RootCertStore};
+    use tokio::net::TcpStream;
+    use tokio_rustls::TlsConnector;
+
+    fn fixture(strict: bool) -> (CertificateDer<'static>, TlsServerConfig) {
+        let pair = rcgen::KeyPair::generate().unwrap();
+        let params = rcgen::CertificateParams::new(vec!["localhost".into()]).unwrap();
+        let cert: CertificateDer<'static> = params.self_signed(&pair).unwrap().into();
+        let mut builder = TlsServerConfig::builder().http2(false);
+        if strict {
+            builder = builder.require_hybrid();
+        }
+        let snapshot = builder
+            .add_identity(
+                "localhost",
+                vec![cert.clone()],
+                PrivatePkcs8KeyDer::from(pair.serialize_der()).into(),
+            )
+            .unwrap()
+            .build()
+            .unwrap();
+        (cert, snapshot)
+    }
+
+    tokio::time::timeout(Duration::from_secs(15), async {
+        init_tls();
+        let (old_cert, old) = fixture(true);
+        let (new_cert, new) = fixture(true);
+        let (_, classical) = fixture(false);
+        let reload = TlsReloadHandle::from_tls_server_config(&old);
+        let tmp = TempDir::new().unwrap();
+        let runtime = RuntimeConfig::builder()
+            .bind("127.0.0.1:0".parse().unwrap())
+            .tls_reload_handle(reload.clone())
+            .build()
+            .unwrap();
+        let server = Server::builder()
+            .runtime(runtime)
+            .serve_config(make_serve_config(&tmp))
+            .build()
+            .unwrap()
+            .start_with_service(simple_service())
+            .await
+            .unwrap();
+        let mut roots = RootCertStore::empty();
+        roots.add(old_cert.clone()).unwrap();
+        roots.add(new_cert.clone()).unwrap();
+        let connector = TlsConnector::from(Arc::new(
+            pqc::require_hybrid_client_config(roots, None).unwrap(),
+        ));
+        let connect = || async {
+            connector
+                .connect(
+                    ServerName::try_from("localhost").unwrap(),
+                    TcpStream::connect(server.local_addr()).await.unwrap(),
+                )
+                .await
+                .unwrap()
+        };
+        let mut before = connect().await;
+        assert!(reload.try_replace_tls_server_config(&classical).is_err());
+        reload.replace(classical.into_server_config());
+        let unchanged = connect().await;
+        assert_eq!(unchanged.get_ref().1.peer_certificates().unwrap()[0], old_cert);
+        drop(unchanged);
+        reload.try_replace_tls_server_config(&new).unwrap();
+        let mut after = connect().await;
+        for (stream, cert) in [(&mut before, old_cert), (&mut after, new_cert)] {
+            let state = stream.get_ref().1;
+            assert_eq!(state.peer_certificates().unwrap()[0], cert);
+            assert_eq!(
+                state.negotiated_key_exchange_group().unwrap().name(),
+                NamedGroup::X25519MLKEM768
+            );
+            stream.write_all(GET_REQUEST.as_bytes()).await.unwrap();
+            let mut bytes = Vec::new();
+            let _ = stream.read_to_end(&mut bytes).await;
+            assert!(bytes.starts_with(b"HTTP/1.1 200 "));
+            assert!(bytes.ends_with(b"\r\n\r\nok"));
+        }
+        server.shutdown();
+        let _ = server.wait().await;
+    })
+    .await
+    .expect("real TCP/SNI test budget");
+}
