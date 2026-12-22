@@ -237,26 +237,19 @@ the patched line:
 - **H3 keeps a coordinated version set.** `eggserve-h3` owns `h3` / `h3-quinn` /
   `quinn` plus the rustls floor above; the set moves together and the H3 tier
   stays experimental regardless of patch bumps (see the H3 note above).
-- **The TLS stack stays rustls/ring-only.** `native-tls` and `openssl-sys` are
-  banned in `deny.toml` and must not enter any closure. The alternate rustls
-  crypto provider (`aws-lc-rs`/`aws-lc-sys`) is intentionally *not* banned
-  there: dev-only `rcgen` test-cert generation pulls it into cargo-deny's
-  feature-unified graph even though every production (`-e no-dev`) graph is
-  ring-only. Production ring-only is verified with
-  `cargo tree -e no-dev -p eggserve-bin --features tls` (zero `aws-lc`,
-  `openssl`, `native-tls` matches) rather than with a deny rule that cannot
-  distinguish dev unification from production linkage.
-- **The *ring* default provider is deprecated but still the only production
-  choice.** rustls `0.23.48` deprecates `crypto::ring::default_provider()`
-  because the *ring* backend has no post-quantum key exchange; the intended
-  replacement is the `aws-lc-rs` provider, which this policy keeps out of
-  every production graph. rustls exposes no other public constructor for a
-  *ring*-backed provider, so `eggnet-tls` (the single provider authority) and
-  `eggserve-h3` call the deprecated constructor under a scoped, documented
-  `#[allow(deprecated)]` (Plan 340), and the test fixtures that install the
-  process default do the same. Revisit when rustls publishes a non-deprecated
-  *ring* constructor or when the provider policy itself changes; do not
-  silence the lint workspace-wide.
+- **The ordinary TLS stack remains rustls/ring-only.** `native-tls` and
+  `openssl-sys` are banned in `deny.toml`. The explicit experimental hybrid
+  profiles (`eggserve-core/tls-pqc`, `eggserve-h3/pqc`) instead opt into
+  AWS-LC through `eggnet-tls` 0.2.7; only H3 additionally enables Quinn's
+  AWS-LC adapter. Plain `tls` / `http3` builds and the stock CLI/Python
+  frontends retain their existing choices. Verify the ordinary production
+  graph with `cargo tree -e no-dev -p eggserve-bin --features tls`.
+- **Ring deprecation is scoped to the existing explicit provider.** The
+  legacy ring constructor remains deliberately selected, with a narrow
+  deprecation allowance, while the new hybrid adapter uses the shared
+  strict policy (TLS 1.3 X25519MLKEM768, no resumption/early data). This is
+  an experimental embedding capability, not a product-default, tier, or
+  post-quantum certificate-authentication promotion.
 
 ## Resolved lockfile baseline (Plan 325, 2026-11-17)
 

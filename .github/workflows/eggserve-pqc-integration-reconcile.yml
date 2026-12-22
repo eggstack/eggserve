@@ -1,0 +1,28 @@
+name: Draft-only Cargo and format reconciliation
+on:
+  push:
+    branches: [work/eggserve-pqc-transport-integration]
+    paths: [.github/workflows/eggserve-pqc-integration-reconcile.yml]
+permissions:
+  contents: read
+jobs:
+  diff:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
+        with:
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@fa04a1451ff1842e2626ccb99004d0195b455a88
+        with:
+          toolchain: stable
+          components: rustfmt
+      - name: Print resolver and formatter patch without committing
+        run: |
+          cargo fmt --all
+          cargo metadata --format-version 1 --all-features > /dev/null
+          cargo metadata --manifest-path crates/eggserve-python/Cargo.toml --format-version 1 > /dev/null
+          cargo metadata --manifest-path fuzz/Cargo.toml --format-version 1 > /dev/null
+          git diff --check
+          git diff --stat
+          git diff

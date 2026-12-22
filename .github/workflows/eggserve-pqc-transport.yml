@@ -1,0 +1,57 @@
+name: EggServe strict hybrid transport qualification
+on:
+  push:
+    branches: [main, work/eggserve-pqc-transport-integration]
+    paths:
+      - 'crates/eggnet-tls/**'
+      - 'crates/eggserve-core/**'
+      - 'crates/eggserve-h3/**'
+      - 'crates/eggserve-server/**'
+      - Cargo.toml
+      - Cargo.lock
+      - .github/workflows/eggserve-pqc-transport.yml
+  pull_request:
+    branches: [main]
+    paths:
+      - 'crates/eggnet-tls/**'
+      - 'crates/eggserve-core/**'
+      - 'crates/eggserve-h3/**'
+      - 'crates/eggserve-server/**'
+      - Cargo.toml
+      - Cargo.lock
+      - .github/workflows/eggserve-pqc-transport.yml
+permissions:
+  contents: read
+jobs:
+  native:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, macos-15, windows-2022]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 40
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
+        with:
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@fa04a1451ff1842e2626ccb99004d0195b455a88
+        with:
+          toolchain: "1.89.0"
+      - name: Actual TCP listener and SNI reload
+        run: |
+          set -o pipefail
+          cargo test --locked -p eggserve-core --features tls-pqc --test tls_service_parity | tee "${RUNNER_TEMP}/tcp.log"
+          grep -F 'test strict_hybrid_tcp_serves_http_and_refuses_classical_only ... ok' "${RUNNER_TEMP}/tcp.log"
+          grep -F 'test actual_tls_listener_rotates_strict_sni_identity_without_downgrade ... ok' "${RUNNER_TEMP}/tcp.log"
+      - name: Actual H3 service
+        run: |
+          set -o pipefail
+          cargo test --locked -p eggserve-h3 --features pqc --test strict_pqc | tee "${RUNNER_TEMP}/h3.log"
+          grep -F 'test strict_hybrid_serves_h3_and_rejects_classical_or_untrusted_clients ... ok' "${RUNNER_TEMP}/h3.log"
+      - name: Ordinary TCP and experimental H3 compile
+        run: |
+          cargo test --locked -p eggserve-core --features tls --test tls_service_parity
+          cargo check --locked -p eggserve-core --features http3,tls

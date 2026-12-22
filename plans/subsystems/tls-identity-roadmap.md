@@ -184,3 +184,4 @@ The subsystem is complete when configuration construction is provider-determinis
 | 327 | closed | `plans/implementation/tls-identity/327-tls-substrate-corrective.md` | `plans/closure/tls-identity/327-tls-substrate-corrective.md` | none |
 | 328 | closed | `plans/implementation/tls-identity/328-reload-alpn-coherence.md` | `plans/closure/tls-identity/328-reload-alpn-coherence.md` | none |
 | 329 | closed | `plans/implementation/tls-identity/329-h3-send-window-bound.md` | `plans/closure/tls-identity/329-h3-send-window-bound.md` | none |
+| 347 | active | `plans/implementation/tls-identity/347-strict-hybrid-transport-integration.md` | pending | Registry-only downstream package proof after shared 0.2.7 publication |

@@ -25,3 +25,34 @@ pub(crate) fn load_quic_server_config(
 ) -> Result<quinn::ServerConfig, TlsError> {
     eggserve_h3::load_quic_server_config(cert_path, key_path, config)
 }
+
+/// Build an EggServe TCP TLS configuration requiring hybrid key exchange.
+///
+/// Pass the result to `RuntimeConfig::builder().tls_config(...)`. The
+/// shared crate owns identity validation, client authentication and strict
+/// TLS policy; EggServe adds the HTTP ALPN selection. This is for one
+/// identity on the TCP listener, not QUIC or the reload handle.
+///
+/// # Errors
+///
+/// Returns an error if HTTP/2 isn't compiled in but was requested, or if
+/// the identity, client trust material, or strict provider is invalid.
+#[cfg(feature = "tls-pqc")]
+pub fn require_hybrid_tcp_config(
+    chain: Vec<rustls::pki_types::CertificateDer<'static>>,
+    key: rustls::pki_types::PrivateKeyDer<'static>,
+    client_auth: ClientAuthMode,
+    client_roots: &[rustls::pki_types::CertificateDer<'static>],
+    client_crls: Vec<rustls::pki_types::CertificateRevocationListDer<'static>>,
+    http2: bool,
+) -> Result<std::sync::Arc<rustls::ServerConfig>, TlsError> {
+    if http2 && !cfg!(feature = "http2") {
+        return Err(TlsError::InvalidTransportConfig(
+            "HTTP/2 requires the EggServe http2 feature".into(),
+        ));
+    }
+    let mut config =
+        pqc::require_hybrid_server_config(chain, key, client_auth, client_roots, client_crls)?;
+    config.alpn_protocols = http_alpn_protocols(http2);
+    Ok(std::sync::Arc::new(config))
+}
