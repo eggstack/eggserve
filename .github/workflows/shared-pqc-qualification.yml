@@ -43,4 +43,6 @@ jobs:
           grep -F 'test ambient_ring_does_not_override_hybrid_or_prevent_classical_interop ... ok' "${RUNNER_TEMP}/pqc-provider.log"
           cargo test --locked -p eggnet-tls --features pqc --test pqc_provider require_hybrid_rejects_classical_and_repeats_full_tls13_handshakes -- --exact | tee "${RUNNER_TEMP}/pqc-strict.log"
           grep -F 'test require_hybrid_rejects_classical_and_repeats_full_tls13_handshakes ... ok' "${RUNNER_TEMP}/pqc-strict.log"
+          cargo test --locked -p eggnet-tls --features pqc --test pqc_provider strict_hybrid_sni_reload_preserves_policy -- --exact | tee "${RUNNER_TEMP}/pqc-sni.log"
+          grep -F 'test strict_hybrid_sni_reload_preserves_policy ... ok' "${RUNNER_TEMP}/pqc-sni.log"
           cargo test --locked -p eggnet-tls

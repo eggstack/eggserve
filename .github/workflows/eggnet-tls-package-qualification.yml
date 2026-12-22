@@ -1,7 +1,7 @@
 name: Eggnet TLS unpublished package rehearsal
 on:
   push:
-    branches: [work/eggnet-tls-release-prep]
+    branches: [work/eggnet-tls-release-prep, work/eggnet-tls-strict-sni-merge]
 permissions:
   contents: read
 jobs:
@@ -20,7 +20,11 @@ jobs:
         run: |
           set -euo pipefail
           git merge-base --is-ancestor 5d4a008020fe88397c712c2adc1ae72fd3944a98 HEAD
-          diff -u <(printf '%s\n' .github/workflows/eggnet-tls-package-qualification.yml .github/workflows/shared-pqc-qualification.yml Cargo.lock Cargo.toml crates/eggnet-tls/src/lib.rs crates/eggnet-tls/tests/pqc_provider.rs crates/eggserve-python/Cargo.lock) <(git diff --name-only 5d4a008020fe88397c712c2adc1ae72fd3944a98 HEAD)
+          if [[ "$GITHUB_REF_NAME" == "work/eggnet-tls-strict-sni-merge" ]]; then
+            git diff --exit-code 9c4be38d0e956298236ac6a004ad149729f00ada HEAD -- Cargo.toml Cargo.lock crates/eggserve-python/Cargo.lock
+          else
+            diff -u <(printf '%s\n' .github/workflows/eggnet-tls-package-qualification.yml .github/workflows/shared-pqc-qualification.yml Cargo.lock Cargo.toml crates/eggnet-tls/src/lib.rs crates/eggnet-tls/tests/pqc_provider.rs crates/eggserve-python/Cargo.lock) <(git diff --name-only 5d4a008020fe88397c712c2adc1ae72fd3944a98 HEAD)
+          fi
           python3 scripts/check-crate-topology.py
           cargo package --locked -p eggnet-tls
           archive="$(find target/package -maxdepth 1 -name 'eggnet-tls-*.crate' -print)"
@@ -39,6 +43,9 @@ jobs:
           cargo test --locked --manifest-path "$PACKAGE/Cargo.toml" --features pqc --test pqc_provider -- --nocapture | tee "$RUNNER_TEMP/package-test.log"
           grep -F 'test ambient_ring_does_not_override_hybrid_or_prevent_classical_interop ... ok' "$RUNNER_TEMP/package-test.log"
           grep -F 'test require_hybrid_rejects_classical_and_repeats_full_tls13_handshakes ... ok' "$RUNNER_TEMP/package-test.log"
+          if [[ "$GITHUB_REF_NAME" == "work/eggnet-tls-strict-sni-merge" ]]; then
+            grep -F 'test strict_hybrid_sni_reload_preserves_policy ... ok' "$RUNNER_TEMP/package-test.log"
+          fi
           consumer="$RUNNER_TEMP/consumer"
           mkdir -p "$consumer/src"
           cat > "$consumer/Cargo.toml" <<EOF
