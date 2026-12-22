@@ -953,9 +953,10 @@ impl TlsReloadHandle {
                 "strict hybrid reload requires a strict hybrid snapshot".into(),
             ));
         }
-        let mut current = self.inner.write().map_err(|_| {
-            TlsError::InvalidTransportConfig("TLS reload lock is poisoned".into())
-        })?;
+        let mut current = self
+            .inner
+            .write()
+            .map_err(|_| TlsError::InvalidTransportConfig("TLS reload lock is poisoned".into()))?;
         *current = next.into_server_config();
         Ok(())
     }

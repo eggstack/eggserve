@@ -208,7 +208,11 @@ async fn strict_hybrid_sni_reload_preserves_policy() {
         let params = rcgen::CertificateParams::new(vec!["provider.test".into()]).unwrap();
         let cert: CertificateDer<'static> = params.self_signed(&pair).unwrap().into();
         let builder = TlsServerConfig::builder();
-        let builder = if strict { builder.require_hybrid() } else { builder };
+        let builder = if strict {
+            builder.require_hybrid()
+        } else {
+            builder
+        };
         let snapshot = builder
             .add_identity(
                 "provider.test",
