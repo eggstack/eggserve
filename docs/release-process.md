@@ -168,6 +168,30 @@ requirement must be widened to `"0.5"`. Exact checksums, the exact-SHA CI
 run, and the registry-only consumer proof for the corrective line are
 recorded in `plans/closure/direct-h1-runtime/305-corrective-040x-publication.md`.
 
+### Standalone `eggnet-tls 0.2.7` candidate (unpublished)
+
+The root workspace version has moved to 0.2.7 for the neutral TLS leaf
+only. The published baseline remains 0.2.6. The additive opt-in hybrid
+policy and strict reload APIs are described in the [crate README](../crates/eggnet-tls/README.md).
+The leaf has no EggServe product dependency and can be released independently.
+
+From the approved clean revision, verify the manifest and lockfile, check
+that 0.2.7 is still unused at crates.io, and run
+`cargo package --locked -p eggnet-tls`. Test the extracted package at Rust
+1.89 with and without `pqc`, including the native handshake, strict
+reload, documentation and separate consumer gates. The maintainer alone
+may publish `eggnet-tls`; confirm registry visibility and a registry-only
+consumer before updating downstream release claims.
+
+This is not a product release. The new core and H3 adapters require the
+0.2.7 leaf; their registry-only qualification follows actual publication.
+The next coordinated product release must choose new unused versions,
+synchronize the core/static/server/H3 line and primitives/bin line,
+intra-workspace minimum requirements, Python manifest/pyproject metadata
+and maintained lockfiles, and rerun the full product gates. No wheel
+version derives from the leaf version. Do not reuse the existing 0.5.3
+or 0.2.5 product artifact versions.
+
 ### The `0.5.3` patch line (`0.5.3` / `0.2.5` / `0.2.6`, Plan 345)
 
 The maintainer selected this patch line on 2026-12-09 and Plan 345 published

@@ -8,6 +8,13 @@
   Hybrid key exchange does not imply post-quantum certificate authentication,
   FIPS validation, or CNSA 2.0 compliance.
 
+- **Experimental Rust hybrid transport adapters (Plan 347).** Explicit
+  strict TCP TLS, validated SNI reload and direct H3/QUIC configuration
+  use the shared TLS policy; H3 remains experimental and single-identity.
+  Validated strict certificate rotations now propagate the actual swap
+  result; raw or classical replacements of a strict handle are rejected.
+  Ordinary TLS, CLI and Python defaults are unchanged.
+
 - **Opt-in static eepsite origin (Plan 346).** The Rust minimal-fingerprint
   policy now suppresses `Date`; standard defaults are unchanged.
   `StaticEepsite` pairs it with confined static serving without a TCP listener

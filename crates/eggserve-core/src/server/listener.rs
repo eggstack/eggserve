@@ -17,7 +17,7 @@
 //!   never unlinks filesystem socket paths: the caller owns creation and
 //!   removal. Abstract-namespace sockets carry no filesystem path and need no
 //!   cleanup.
-//! - systemd adoption ([`adopt_systemd_listener`]) validates the inherited
+//! - systemd adoption (`adopt_systemd_listener`) validates the inherited
 //!   descriptor and takes ownership on success. Failed validation never
 //!   closes the descriptor.
 //! - H3 prebound UDP ([`crate::server::ServerBuilder::http3_socket`]) takes a
@@ -160,7 +160,7 @@ pub(crate) fn unix_listener_path(listener: &tokio::net::UnixListener) -> Option<
 
 /// An adopted systemd-style inherited listener (Unix only).
 ///
-/// Produced by [`adopt_systemd_listener`] / [`systemd_index_for_name`]
+/// Produced by `adopt_systemd_listener` / [`systemd_index_for_name`]
 /// after validating descriptor type, domain, and listening state. Ownership
 /// transfers to the caller on success; validation failure never closes the
 /// descriptor.

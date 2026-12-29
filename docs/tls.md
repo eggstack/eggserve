@@ -1,6 +1,6 @@
 # TLS Support
 
-eggserve supports optional native TLS termination via [rustls](https://docs.rs/rustls). TLS is behind a feature flag and is **not** included in the default build. Every TLS configuration is built with rustls's ring crypto provider explicitly, so applications never need to install a process-default `CryptoProvider`; a dependency graph that also enables `aws-lc-rs` cannot turn configuration construction into a panic. The reusable identity, trust, client-authentication, and reload substrate is the neutral [`eggnet-tls`](../architecture/eggnet-tls.md) crate; EggServe re-exports it through `eggserve_core::tls` while retaining only transport and HTTP/3-specific assembly.
+eggserve supports optional native TLS termination via [rustls](https://docs.rs/rustls). TLS is behind a feature flag and is **not** included in the default build. Ordinary TLS configurations explicitly select rustls's ring provider; the experimental opt-in hybrid policies below select AWS-LC. Neither relies on a process-default `CryptoProvider`, even if both providers are compiled. The reusable identity, trust, client-authentication, and reload substrate is the neutral [`eggnet-tls`](../architecture/eggnet-tls.md) crate; EggServe re-exports it through `eggserve_core::tls` while retaining only transport and HTTP/3-specific assembly.
 
 ## When to use native TLS
 
@@ -38,6 +38,39 @@ cargo build -p eggserve-bin --features tls
 When eggserve is built with the `tls` feature but invoked without TLS flags, the
 binary runs as plain HTTP. The TLS feature only adds the capability to
 terminate TLS; it does not force TLS.
+
+## Experimental Rust hybrid key exchange
+
+The unreleased EggServe source exposes the following opt-in APIs through
+`eggnet-tls 0.2.7`. The published EggServe 0.5.3 artifacts do not include
+these adapters. Enabling a Cargo feature alone does not require hybrid
+negotiation, and there is no CLI or Python PQC switch.
+
+- For TCP, build `eggserve-core` with `tls-pqc` (also enables `tls`).
+  Use `eggserve_core::tls::require_hybrid_tcp_config(chain, key, client_auth,
+  client_roots, client_crls, http2)` for one identity and pass the result to
+  `RuntimeConfig::builder().tls_config(...)`. Request HTTP/2 only when
+  the separate `http2` feature and runtime H2 configuration are enabled.
+- For SNI and reload, build a fresh validated
+  `TlsServerConfig::builder().require_hybrid()` snapshot, initialize
+  `TlsReloadHandle::from_tls_server_config(&initial)`, and pass the handle
+  to the runtime. Use `ServerHandle::replace_tls_server_config(&next)` so
+  the pinned hybrid policy and runtime ALPN are both checked. The raw
+  replacement API cannot replace a strict handle.
+- For the experimental direct H3 adapter, build `eggserve-h3` with its
+  separate `pqc` feature and use
+  `eggserve_h3::quic::require_hybrid_quic_config(certs, key, &http3_config)`.
+  This is a single-identity QUIC configuration with `h3` ALPN, no mTLS,
+  no application 0-RTT, and no live SNI reload. The ordinary core
+  `http3` feature and PEM-path loader do not automatically select it.
+
+All strict constructors require TLS 1.3 with X25519MLKEM768 and disable
+resumption and early data. They retain certificate authentication and the
+configured trust policy; they do not provide post-quantum signatures, FIPS
+validation, or CNSA 2.0 compliance. Classical-only peers cannot connect to
+a strict listener. Plain TLS/H3 behavior and existing support tiers are
+unchanged. For provider-preference versus strict policy, see the
+[eggnet-tls guide](../crates/eggnet-tls/README.md).
 
 ## CLI usage (single identity)
 

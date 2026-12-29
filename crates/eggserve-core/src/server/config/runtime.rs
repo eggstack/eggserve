@@ -389,7 +389,7 @@ impl RuntimeConfig {
     /// Builder validation alone cannot protect `RuntimeConfig` because its
     /// fields are public: callers can hand-construct values that bypass the
     /// builder. Call this before semaphore/Hyper/runtime operations, or use
-    /// [`RuntimeConfigBuilder::build`] / [`try_from_serve_config`] /
+    /// [`RuntimeConfigBuilder::build`] / [`crate::server::try_from_serve_config`] /
     /// [`crate::server::RuntimeState::try_new`] / [`crate::server::ServerBuilder::build`],
     /// which all enforce it.
     ///

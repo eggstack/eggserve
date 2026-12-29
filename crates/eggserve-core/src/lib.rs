@@ -17,7 +17,7 @@
 //!   This includes the observability attachment points
 //!   (`ServerBuilder::ops_context`, `RuntimeState::with_ops`/`ops_snapshot`,
 //!   `ServerHandle::ops_snapshot`, `StaticServiceBuilder::ops_context`).
-//! - **Internal**: [`response`] and the error taxonomy. These are not part
+//! - **Internal**: `response` and the error taxonomy. These are not part
 //!   of the public API and are not re-exported. External callers should not
 //!   depend on them.
 //!

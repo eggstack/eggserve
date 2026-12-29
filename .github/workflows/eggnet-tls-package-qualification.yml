@@ -1,7 +1,7 @@
 name: Eggnet TLS unpublished package rehearsal
 on:
   push:
-    branches: [work/eggnet-tls-release-prep, work/eggnet-tls-strict-sni-merge, work/eggnet-tls-publication-review]
+    branches: [work/eggnet-tls-release-prep, work/eggnet-tls-strict-sni-merge, work/eggnet-tls-publication-review, work/eggnet-tls-release-readiness-348]
 permissions:
   contents: read
 jobs:
@@ -20,7 +20,10 @@ jobs:
         run: |
           set -euo pipefail
           git merge-base --is-ancestor 5d4a008020fe88397c712c2adc1ae72fd3944a98 HEAD
-          if [[ "$GITHUB_REF_NAME" == "work/eggnet-tls-publication-review" ]]; then
+          if [[ "$GITHUB_REF_NAME" == "work/eggnet-tls-release-readiness-348" ]]; then
+            git merge-base --is-ancestor c72791c6662f4713e4c10a6834008df441f47e62 HEAD
+            git diff --exit-code c72791c6662f4713e4c10a6834008df441f47e62 HEAD -- Cargo.toml Cargo.lock crates/eggserve-python/Cargo.lock
+          elif [[ "$GITHUB_REF_NAME" == "work/eggnet-tls-publication-review" ]]; then
             git diff --exit-code 700565fe4d44ec24abbac2189c22bee6a676982f HEAD -- crates/eggnet-tls/src crates/eggnet-tls/tests Cargo.toml Cargo.lock crates/eggserve-python/Cargo.lock
           elif [[ "$GITHUB_REF_NAME" == "work/eggnet-tls-strict-sni-merge" ]]; then
             git diff --exit-code 9c4be38d0e956298236ac6a004ad149729f00ada HEAD -- Cargo.toml Cargo.lock crates/eggserve-python/Cargo.lock
@@ -43,7 +46,7 @@ jobs:
           test -f "$PACKAGE/src/pqc.rs"
           test -f "$PACKAGE/tests/pqc_provider.rs"
           test -f "$PACKAGE/LICENSE"
-          if [[ "$GITHUB_REF_NAME" == "work/eggnet-tls-publication-review" ]]; then
+          if [[ "$GITHUB_REF_NAME" == "work/eggnet-tls-publication-review" || "$GITHUB_REF_NAME" == "work/eggnet-tls-release-readiness-348" ]]; then
             test -f "$PACKAGE/README.md"
             cmp crates/eggnet-tls/README.md "$PACKAGE/README.md"
             cmp crates/eggnet-tls/LICENSE "$PACKAGE/LICENSE"
@@ -69,6 +72,10 @@ jobs:
           assert all("path" not in d and "git" not in d for d in manifest["dependencies"].values())
           print("Verified packaged metadata, leaf dependencies and opt-in PQC")
           PY
+          fi
+          if [[ "$GITHUB_REF_NAME" == "work/eggnet-tls-release-readiness-348" ]]; then
+            cargo test --locked --manifest-path "$PACKAGE/Cargo.toml" --no-default-features --all-targets
+            RUSTDOCFLAGS="-D warnings" cargo doc --locked --manifest-path "$PACKAGE/Cargo.toml" --all-features --no-deps
           fi
           cargo test --locked --manifest-path "$PACKAGE/Cargo.toml" --features pqc --test pqc_provider -- --nocapture | tee "$RUNNER_TEMP/package-test.log"
           grep -F 'test ambient_ring_does_not_override_hybrid_or_prevent_classical_interop ... ok' "$RUNNER_TEMP/package-test.log"

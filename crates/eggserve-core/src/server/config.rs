@@ -8,8 +8,8 @@
 //!
 //! # Separation from service configuration
 //!
-//! Filesystem policy ([`StaticPolicy`]) and root directory belong to the
-//! static service, not the runtime. This separation ensures the runtime
+//! Filesystem policy ([`crate::policy::StaticPolicy`]) and root directory belong
+//! to the static service, not the runtime. This separation ensures the runtime
 //! remains transport-agnostic and reusable for custom services.
 
 //! Module layout (Plan 206 Track E): `runtime` owns the single

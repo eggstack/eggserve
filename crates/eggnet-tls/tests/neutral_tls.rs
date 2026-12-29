@@ -148,7 +148,10 @@ fn reload_replacement_is_snapshot_based() {
     let reload = TlsReloadHandle::from_tls_server_config(&tls_a);
     let before = reload.current();
     reload.replace_tls_server_config(&tls_b);
-    assert!(!Arc::ptr_eq(&before, &reload.current()));
+    let after = reload.current();
+    assert!(!Arc::ptr_eq(&before, &after));
+    reload.try_replace(tls_a.into_server_config()).unwrap();
+    assert!(Arc::ptr_eq(&before, &reload.current()));
 }
 
 #[tokio::test]

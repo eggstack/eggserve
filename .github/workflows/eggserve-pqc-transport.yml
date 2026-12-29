@@ -58,3 +58,8 @@ jobs:
         run: |
           cargo test --locked -p eggserve-core --features tls --test tls_service_parity
           cargo check --locked -p eggserve-core --features http3,tls
+      - name: Verify experimental Rust API documentation
+        if: runner.os == 'Linux'
+        env:
+          RUSTDOCFLAGS: "-D warnings"
+        run: cargo doc --locked -p eggserve-core -p eggserve-h3 --features eggserve-core/http2,eggserve-core/http3,eggserve-core/tls-pqc,eggserve-core/http-interop,eggserve-core/tower,eggserve-h3/pqc --no-deps

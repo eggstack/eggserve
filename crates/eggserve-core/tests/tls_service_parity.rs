@@ -649,8 +649,20 @@ async fn actual_tls_listener_rotates_strict_sni_identity_without_downgrade() {
             old_cert
         );
         drop(unchanged);
-        reload.try_replace_tls_server_config(&new).unwrap();
+        server.replace_tls_server_config(&new).unwrap();
         let mut after = connect().await;
+        assert_eq!(after.get_ref().1.peer_certificates().unwrap()[0], new_cert);
+        assert!(server.replace_tls_server_config(&classical).is_err());
+        assert!(server
+            .replace_tls_config(classical.into_server_config())
+            .is_err());
+        assert!(server.replace_tls_config(new.into_server_config()).is_err());
+        let still_strict = connect().await;
+        assert_eq!(
+            still_strict.get_ref().1.peer_certificates().unwrap()[0],
+            new_cert
+        );
+        drop(still_strict);
         for (stream, cert) in [(&mut before, old_cert), (&mut after, new_cert)] {
             let state = stream.get_ref().1;
             assert_eq!(state.peer_certificates().unwrap()[0], cert);
