@@ -885,11 +885,9 @@ fn build_client_verifier_with_provider(
 /// Immutable validated [`ServerConfig`] snapshots are swapped atomically;
 /// new handshakes read the current snapshot while established connections
 /// keep their session. Reload is all-or-nothing: build the replacement
-/// [`TlsServerConfig`] first (which validates), then [`Self::replace`];
-/// a failed build never touches the live snapshot.
-///
-/// No filesystem watcher is provided; operators load PEM and call replace
-/// when they decide files changed.
+/// [`TlsServerConfig`] first (which validates), then
+/// [`Self::try_replace_tls_server_config`]. A failed build or update never
+/// touches the live snapshot. Operators load PEM and decide when to reload.
 #[derive(Clone, Debug)]
 pub struct TlsReloadHandle {
     inner: Arc<RwLock<Arc<ServerConfig>>>,
@@ -928,12 +926,20 @@ impl TlsReloadHandle {
     /// Existing connections are unaffected. Raw replacements are ignored
     /// on handles pinned to a strict hybrid policy.
     pub fn replace(&self, next: Arc<ServerConfig>) {
+        drop(self.try_replace(next));
+    }
+
+    /// Replace a raw snapshot, reporting rejection rather than ignoring it.
+    /// # Errors
+    /// Returns an error if the handle pins strict hybrid policy or the reload
+    /// lock is poisoned. Use validated replacement for strict snapshots.
+    pub fn try_replace(&self, next: Arc<ServerConfig>) -> Result<(), TlsError> {
         if self.require_validated_hybrid {
-            return;
+            return Err(TlsError::InvalidTransportConfig(
+                "strict hybrid reload requires a validated snapshot".into(),
+            ));
         }
-        if let Ok(mut guard) = self.inner.write() {
-            *guard = next;
-        }
+        self.replace_snapshot(next)
     }
 
     /// Replace a validated configuration, ignoring rejected updates.
@@ -953,11 +959,15 @@ impl TlsReloadHandle {
                 "strict hybrid reload requires a strict hybrid snapshot".into(),
             ));
         }
+        self.replace_snapshot(next.into_server_config())
+    }
+
+    fn replace_snapshot(&self, next: Arc<ServerConfig>) -> Result<(), TlsError> {
         let mut current = self
             .inner
             .write()
             .map_err(|_| TlsError::InvalidTransportConfig("TLS reload lock is poisoned".into()))?;
-        *current = next.into_server_config();
+        *current = next;
         Ok(())
     }
 }

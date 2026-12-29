@@ -233,6 +233,14 @@ async fn strict_hybrid_sni_reload_preserves_policy() {
         reload.try_replace_tls_server_config(&classical),
         Err(TlsError::InvalidTransportConfig(_))
     ));
+    assert!(matches!(
+        reload.try_replace(classical.into_server_config()),
+        Err(TlsError::InvalidTransportConfig(_))
+    ));
+    assert!(matches!(
+        reload.try_replace(new_config.into_server_config()),
+        Err(TlsError::InvalidTransportConfig(_))
+    ));
     reload.replace(classical.into_server_config());
     assert!(Arc::ptr_eq(&reload.current(), &old));
     reload.try_replace_tls_server_config(&new_config).unwrap();

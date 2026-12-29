@@ -2,24 +2,26 @@
 
 This document defines the exact product surface, behavioral guarantees, and compatibility commitments for eggserve's first public release. It is the normative reference for what eggserve ships, what is stable, what is experimental, and what is internal.
 
-Development metadata: the current tree is at the `0.5.3`
-patch line (`eggserve-server`/`eggserve-static`/`eggserve-h3`/`eggserve-core
-0.5.3`, `eggserve-primitives`/`eggserve-bin 0.2.5`, `eggnet-tls 0.2.6`,
-Python wheel `0.5.3` — the wheel version marches `eggserve-server`, Plan 339;
-see `crates/*/Cargo.toml`). That line is **published**: the `0.5.3` Rust line
-and the `0.5.3` wheel were released on 2026-12-10 (Plan 345), and the
-previous `0.5.2` line plus the earlier corrective `0.5.0` line and wheel
-`0.2.5` remain resolvable. This line carries the intentional pre-1.0
-`0.1.x` → `0.2.0` transition and must not be published as a 0.1.x patch
-release.
+Published baseline: the 0.5.3 patch line was published on 2026-12-10 (Plan
+345): `eggserve-server`/`eggserve-static`/`eggserve-h3`/`eggserve-core 0.5.3`,
+`eggserve-primitives`/`eggserve-bin 0.2.5`, `eggnet-tls 0.2.6`, and wheel
+`eggserve 0.5.3`. Previous published versions remain resolvable.
+
+Development source retains the existing product version declarations, but
+contains unreleased static eepsite and experimental hybrid TLS changes. The
+neutral leaf's workspace version is now `eggnet-tls 0.2.7` (publication
+candidate); it is independently versioned and requires its own release.
+The wheel version follows `eggserve-server`, not the root workspace version.
+Do not publish changed product source under existing versions or describe
+the development source as a released artifact.
 
 Stable Rust API changes follow the pre-1.0 rule in
 [api-stability.md](api-stability.md): patch releases preserve source
 compatibility; an intentional breaking change requires an explicit minor
 transition, release notes, and migration guidance. The current `main` tree
-is on the `0.5.x` release line and is at the published `0.5.3` patch
-line (the `0.5.0` line, dated 2026-10-22, carries the post-`0.4.0`
-fix batch); the outbound response-conversion
+retains `0.5.3` product version declarations but is not the published
+patch tree. The `0.5.0` line, dated 2026-10-22, carries the post-`0.4.0`
+fix batch; the outbound response-conversion
 transition (Plan 171) shipped in the `0.2.0` line. It is not a patch-level
 compatibility promise for `0.1.x`.
 
@@ -76,6 +78,7 @@ records the limitation of the current manifest.
 |---------|---------|---------|
 | (none) | Yes | Core server + primitives |
 | `python-bindings-internal` | No | `ResolvedFile` extraction methods for Python bindings only |
+| `tls-pqc` (core), `pqc` (neutral TLS and direct H3) | No | Unreleased explicit hybrid exchange APIs; strict TLS 1.3 requires X25519MLKEM768, with no resumption or early data; ordinary TLS, CLI/Python defaults, H3 tier and certificate authentication unchanged. See [TLS](tls.md). |
 | `http2` | No | Experimental bounded native Rust HTTP/2 runtime; Plans 186, 190, and 191 close qualification at the experimental tier (191 adds two-family interop, h2spec classification, and flow-control/load evidence; browser/platform evidence, trailer-scope determinism, and safe stream-reset/wire-progress remain open); not enabled by the Python compatibility facade |
 | `http3` | No | Experimental bounded native Rust HTTP/3/QUIC runtime; Plans 188, 190, 192, 193, 194, 195, and 213 close at the experimental tier — Plan 213 isolates the direct H3/QUIC package boundary and records deterministic, manual, and blocked qualification evidence; Plan 192 is `BLOCKED` on the latest released stack (`h3` 0.0.8 / `h3-quinn` 0.0.10 / Quinn 0.11.11) with upstream `hyperium/h3#338` unfixed and the `#262` stream-drop remainder open, plus incomplete independent-client, adversarial-wire, and cross-platform runtime evidence; Plan 193 (2026-09-10) closed at preflight without entering promotion qualification (unmet Plan 192 prerequisite) after re-checking the unchanged candidate and inventorying missing evidence; Plan 194 bounds the H3 response-producer wait with an absolute no-progress deadline (empty chunks are not progress) without changing the tier; Plan 195 correctively qualifies that bound (shutdown-race and observability regressions) without changing the tier; not enabled by the Python compatibility facade |
 

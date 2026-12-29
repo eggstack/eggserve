@@ -66,7 +66,7 @@ through `load_tls_config_with_http2` to `http_alpn_protocols(http2)` (offers
 non-HTTP transports advertise their own identifiers (empty means no ALPN);
 an explicit override wins over the `http2(bool)` convenience (last call wins).
 
-Every configuration is built with the ring provider explicitly
+Ordinary configurations are built with the ring provider explicitly
 (`crypto_provider()` in `crates/eggnet-tls/src/lib.rs`), never through
 rustls's process-default selection. A consumer graph that also enables
 `aws-lc-rs` therefore cannot make construction panic, and key validation uses
@@ -74,6 +74,14 @@ the same provider as the handshake configuration. EggServe's compatibility
 runtime separately validates that a static configuration or a reload snapshot
 does not advertise `h2` when its own HTTP/2 capability is disabled or absent,
 both at build/start and when the server handle performs the reload swap.
+
+The optional `pqc` feature exposes explicit AWS-LC provider preference and
+strict TLS 1.3 X25519MLKEM768 constructors, including a validated SNI builder.
+Strict snapshots disable resumption and early data. The reload handle pins
+strict policy from the initial validated snapshot; its fallible replacement
+methods reject policy downgrades and arbitrary raw updates. This does not
+change the default configuration or certificate authentication. See the
+[crate guide](../crates/eggnet-tls/README.md) for details.
 
 Bounded inputs (`crates/eggnet-tls/src/lib.rs`):
 
@@ -98,7 +106,11 @@ has no Tokio dependency (production dependencies are `rustls` +
 configuration from `eggnet-tls::load_identity`. `TlsReloadHandle` changes the
 configuration seen by new TCP handshakes; established sessions are unchanged.
 
-## Cross-repository status (Plan 222)
+## Historical cross-repository assessment (Plan 222)
+
+This section records the earlier Plan 222 baseline, not the current
+registry or dependency state. The 0.2.7 hybrid policy is separately tracked
+in [the shared TLS adoption plan](../plans/shared-eggnet-tls-pqc.md).
 
 Plan 222 uses this crate as the shared server-side TLS substrate. The
 eggserve-side work is complete; the eggress/eggfetch work lives in those

@@ -185,3 +185,4 @@ The subsystem is complete when configuration construction is provider-determinis
 | 328 | closed | `plans/implementation/tls-identity/328-reload-alpn-coherence.md` | `plans/closure/tls-identity/328-reload-alpn-coherence.md` | none |
 | 329 | closed | `plans/implementation/tls-identity/329-h3-send-window-bound.md` | `plans/closure/tls-identity/329-h3-send-window-bound.md` | none |
 | 347 | active | `plans/implementation/tls-identity/347-strict-hybrid-transport-integration.md` | pending | Registry-only downstream package proof after shared 0.2.7 publication |
+| 348 | active | `plans/implementation/tls-identity/348-publication-review-and-strict-reload-result.md` | pending | Fallible strict reload results and exact leaf publication rehearsal |

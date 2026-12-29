@@ -28,7 +28,7 @@ workspace = true
 # Render the full compatibility surface on docs.rs. The internal
 # `python-bindings-internal` bridge and the Windows qualification marker stay
 # off so the published docs show the supported surface only.
-features = ["http2", "http3", "tls", "http-interop", "tower"]
+features = ["http2", "http3", "tls-pqc", "http-interop", "tower"]
 
 [features]
 default = []

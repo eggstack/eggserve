@@ -147,36 +147,46 @@ impl ServerHandle {
     /// runtime cannot serve HTTP/2, leaving the live snapshot unchanged;
     /// otherwise it never touches established sessions. Returns an error when
     /// the server has no reload handle (plaintext or legacy `tls_config`-only
-    /// servers).
+    /// servers), or when raw replacement is forbidden by pinned policy.
     #[cfg(feature = "tls")]
     pub fn replace_tls_config(
         &self,
         next: std::sync::Arc<rustls::ServerConfig>,
     ) -> Result<(), crate::server::errors::ServerError> {
-        let Some(reload) = self.tls_reload.as_ref() else {
-            return Err(crate::server::errors::ServerError::Config(
-                "TLS reload not configured for this server".into(),
-            ));
-        };
-        // `accept_tls` would otherwise complete the handshake and drop the
-        // connection after observing a negotiated protocol the runtime cannot
-        // serve. Reject before the swap so the previous identity stays live.
-        if !self.tls_h2_enabled && crate::server::RuntimeConfig::tls_advertises_h2(&next) {
-            return Err(crate::server::errors::ServerError::Config(
-                H2_ALPN_CONFLICT.into(),
-            ));
-        }
-        reload.replace(next);
-        Ok(())
+        self.reload_handle_for(&next)?
+            .try_replace(next)
+            .map_err(|error| crate::server::errors::ServerError::Config(error.to_string()))
     }
 
     /// Replace from a validated [`crate::tls::TlsServerConfig`].
+    ///
+    /// Preserves strict hybrid policy and rejects incompatible runtime ALPN.
     #[cfg(feature = "tls")]
     pub fn replace_tls_server_config(
         &self,
         next: &crate::tls::TlsServerConfig,
     ) -> Result<(), crate::server::errors::ServerError> {
-        self.replace_tls_config(next.into_server_config())
+        self.reload_handle_for(&next.into_server_config())?
+            .try_replace_tls_server_config(next)
+            .map_err(|error| crate::server::errors::ServerError::Config(error.to_string()))
+    }
+
+    #[cfg(feature = "tls")]
+    fn reload_handle_for(
+        &self,
+        next: &rustls::ServerConfig,
+    ) -> Result<&crate::tls::TlsReloadHandle, crate::server::errors::ServerError> {
+        let Some(reload) = self.tls_reload.as_ref() else {
+            return Err(crate::server::errors::ServerError::Config(
+                "TLS reload not configured for this server".into(),
+            ));
+        };
+        if !self.tls_h2_enabled && crate::server::RuntimeConfig::tls_advertises_h2(next) {
+            return Err(crate::server::errors::ServerError::Config(
+                H2_ALPN_CONFLICT.into(),
+            ));
+        }
+        Ok(reload)
     }
 
     /// Current TLS snapshot for observability/tests, if TLS is configured.

@@ -35,7 +35,27 @@ eggnet-tls = "0.2.7"
   before adding certificates. Start strict reloads with
   `TlsReloadHandle::from_tls_server_config` and use
   `try_replace_tls_server_config` so classical-only replacements fail closed.
-  Existing established connections retain their prior snapshot.
+  Existing established connections retain their prior snapshot. Raw updates
+  through `try_replace` fail on a strict handle; the legacy infallible
+  replacement methods ignore rejected updates. Use the fallible methods
+  when the caller needs confirmation of a rotation.
+
+For a strict client, supply the roots used to verify the remote certificate:
+
+```rust
+use eggnet_tls::pqc::require_hybrid_client_config;
+use rustls::{ClientConfig, RootCertStore};
+
+fn client_config(roots: RootCertStore) -> Result<ClientConfig, rustls::Error> {
+    // Supply an identity instead of None if client authentication is needed.
+    require_hybrid_client_config(roots, None)
+}
+```
+
+Use `rustls = { version = "0.23.46", default-features = false }` alongside
+the `pqc` feature in your application. Load the appropriate trust roots
+before calling the function; the returned config is for the application's
+TLS transport and does not open connections.
 
 These APIs qualify hybrid key exchange, not post-quantum certificate
 authentication, FIPS validation or CNSA 2.0 compliance. Applications must
