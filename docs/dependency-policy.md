@@ -224,9 +224,10 @@ the patched line:
 - **Published-leaf floors are part of the release contract (Plan 338).**
   `eggnet-tls` was never published past `0.2.0` while the workspace carried
   `0.2.5`, and `0.2.0` predates the bounded identity-PEM read. The dependents
-  therefore require `eggnet-tls = "0.2.6"`: as with `rustls`, the refusal to
-  accept an older release *is* the floor, and `cargo publish` fails closed
-  until `0.2.6` exists.
+  therefore require the leaf's current published version (now
+  `eggnet-tls = "0.2.7"`; `"0.2.6"` when Plan 338 shipped): as with
+  `rustls`, the refusal to accept an older release *is* the floor, and
+  `cargo publish` fails closed until that version exists.
 - **Sibling repositories still declare bare rustls floors (Plan 222
   follow-up).** Eggress (`rustls = "0.23"`) and eggfetch-core
   (`rustls = "0.23"` optional) currently resolve 0.23.45 in their lockfiles

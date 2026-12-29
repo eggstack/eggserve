@@ -1252,7 +1252,7 @@ def check_plan343_h3_floor() -> int:
 
     Milestone 342's readiness review found `eggserve-core` and
     `eggserve-bin` requiring `eggserve-h3 = "0.5.0"` while the h3 crate
-    published as `0.5.2` (it publishes as `0.5.3` on the current line).
+    published as `0.5.2`.
     The skew is caret-compatible, so `cargo publish`
     accepts it and a consumer still resolves the current h3 — but the
     stated floor is wrong. It advertises a version the tree no longer

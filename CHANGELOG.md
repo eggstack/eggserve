@@ -2,7 +2,21 @@
 
 ## Unreleased
 
-- **eggnet-tls 0.2.7 (publication candidate, not yet published).** Adds an
+- **The `0.5.4` patch line and `eggnet-tls 0.2.7` (Plan 349).** The version
+  line moves to `eggserve-server`/`static`/`h3`/`core 0.5.4`,
+  `eggserve-primitives`/`bin 0.2.6`, and the `eggserve 0.5.4` wheel; every
+  product floor states `eggnet-tls = "0.2.7"`. The corrected leaf
+  `eggnet-tls 0.2.7` was published to crates.io on 2026-12-29 from the
+  merged Plan 348 source (PR #26), so strict reload results are returned
+  rather than ignored during rotation; its checksum is
+  `c85f4412835948f2cbead10e8934f59a358d653dc64461e98c012b6cb3e42ac6`. The
+  product line carries Plans 346–348: the opt-in static eepsite origin, the
+  experimental strict hybrid TCP/H3 adapters, and the strict reload fix.
+  This is a patch line: no public API, capability, feature-gate, or
+  support-tier change; H3 remains experimental and ordinary TLS, CLI, and
+  Python defaults are unchanged.
+
+- **eggnet-tls 0.2.7 (published 2026-12-29).** Adds an
   optional AWS-LC hybrid key-exchange policy, strict TLS 1.3 constructors and
   validated strict SNI reload. Legacy ring-backed defaults are unchanged.
   Hybrid key exchange does not imply post-quantum certificate authentication,
