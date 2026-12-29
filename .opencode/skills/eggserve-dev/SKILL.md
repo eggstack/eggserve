@@ -173,10 +173,12 @@ Report the direct **registry** path as available at the 0.5.3-line versions
 `eggserve-core 0.5.3`, the CLI is `eggserve-bin 0.2.5`, and the wheel is
 `eggserve 0.5.3`. That line is **published** (Plan 345, 2026-12-10).
 Three release-state facts are easy to get wrong: `eggnet-tls` was published at
-`0.2.0` until the `0.5.2` line (it is now `0.2.6`, and the dependents require
-`0.2.6`, so a publication must upload it first); `eggnet-tls` is **not**
+`0.2.0` until the `0.5.2` line, is now published at `0.2.7` (2026-12-29,
+Plan 349), and the product line requires `0.2.7`, so a publication that
+changes the leaf must upload it first; `eggnet-tls` is **not**
 republished on a line that does not change it — the `0.5.3` line published
-six crates and left `eggnet-tls` at `0.2.6`; and the published PyPI
+six crates and left `eggnet-tls` at `0.2.6`, while the prepared `0.5.4` line
+requires the published `0.2.7`; and the published PyPI
 `eggserve 0.5.3` set carries ten `cp311-abi3` wheels **and** the three Stable
 `cp314-cp314t` free-threaded wheels, with the GitHub README as its
 description byte for byte.

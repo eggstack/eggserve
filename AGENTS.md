@@ -92,11 +92,12 @@ push/tag/merge ever publishes.
   ordinary production `cargo tree -e no-dev` is ring-only; the explicit
   experimental hybrid adapters opt into AWS-LC).
 - Stripped CLI: `cargo build --profile dist --locked -p eggserve-bin [--features tls]`.
-- Per-crate versions differ: the last published patch line is
+- Per-crate versions differ: the last published product patch line is
   (`server/static/h3/core 0.5.3`, `primitives/bin 0.2.5`, `eggnet-tls 0.2.6`,
   wheel `0.5.3`, published 2026-12-10) while the previous published line is
-  `0.5.2` plus wheel `0.5.2`. The unreleased tree has a standalone
-  `eggnet-tls 0.2.7` candidate and retains product versions; check `crates/*/Cargo.toml`, never assume the
+  `0.5.2` plus wheel `0.5.2`. The unreleased product tree prepares the
+  `0.5.4` line against the published standalone `eggnet-tls 0.2.7`
+  (2026-12-29, Plan 349); check `crates/*/Cargo.toml`, never assume the
   workspace version (it is `eggnet-tls`'s leaf line — the only inheritor of
   `[workspace.package]`; the wheel version is `eggserve-server`'s, Plan 339),
   and never describe a pending version as published. Never

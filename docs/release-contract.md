@@ -7,19 +7,20 @@ Published baseline: the 0.5.3 patch line was published on 2026-12-10 (Plan
 `eggserve-primitives`/`eggserve-bin 0.2.5`, `eggnet-tls 0.2.6`, and wheel
 `eggserve 0.5.3`. Previous published versions remain resolvable.
 
-Development source retains the existing product version declarations, but
-contains unreleased static eepsite and experimental hybrid TLS changes. The
-neutral leaf's workspace version is now `eggnet-tls 0.2.7` (publication
-candidate); it is independently versioned and requires its own release.
-The wheel version follows `eggserve-server`, not the root workspace version.
-Do not publish changed product source under existing versions or describe
-the development source as a released artifact.
+Product development source prepares the `0.5.4` patch line (Plan 349) on
+top of the published `0.5.3` baseline, and carries the unreleased static
+eepsite and experimental strict hybrid TLS changes. The neutral leaf is
+already published at `eggnet-tls 0.2.7` (2026-12-29); it is independently
+versioned, and the `0.5.4` line requires `^0.2.7`. The wheel version follows
+`eggserve-server`, not the root workspace version. Do not publish changed
+product source under existing versions or describe the development source as
+a released artifact.
 
 Stable Rust API changes follow the pre-1.0 rule in
 [api-stability.md](api-stability.md): patch releases preserve source
 compatibility; an intentional breaking change requires an explicit minor
 transition, release notes, and migration guidance. The current `main` tree
-retains `0.5.3` product version declarations but is not the published
+declares the pending `0.5.4` patch line but is not the published
 patch tree. The `0.5.0` line, dated 2026-10-22, carries the post-`0.4.0`
 fix batch; the outbound response-conversion
 transition (Plan 171) shipped in the `0.2.0` line. It is not a patch-level
