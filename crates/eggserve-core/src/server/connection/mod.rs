@@ -119,8 +119,8 @@ pub use eggserve_server::connection::PeerTransport;
 /// The broadcast shutdown receiver is adapted to a [`ConnectionShutdown`]
 /// within this same task (Plan 249 Track C): no detached forwarder task is
 /// created. Panics raised while polling the service future are contained and
-/// mapped to [`ServiceError::panic`], producing a 500 response. Panics
-/// outside service execution propagate to the tokio task boundary, are caught
+/// mapped to [`ServiceError::panic`](eggserve_server::ServiceError::panic), producing a 500
+/// response. Panics outside service execution propagate to the tokio task boundary, are caught
 /// by the `JoinSet` in the accept loop, and drop the connection with a
 /// `ConnectionPanic` event.
 #[allow(clippy::too_many_arguments)]

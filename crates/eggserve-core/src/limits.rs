@@ -1,7 +1,7 @@
 //! Resource limits for connections, streams, and request sizes.
 //!
 //! Shared runtime/transport defaults and bounds are owned by
-//! [`crate::runtime_limits`] (Plan 179); the constants below re-export that
+//! `crate::runtime_limits` (Plan 179); the constants below re-export that
 //! authority so existing `eggserve_core::limits::` paths keep working.
 
 use std::fmt;

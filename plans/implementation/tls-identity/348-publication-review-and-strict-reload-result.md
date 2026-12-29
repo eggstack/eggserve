@@ -44,3 +44,10 @@ updated the path floors and all three lockfiles, passed locked metadata
 resolution, topology and Python release metadata checks, and preserved every
 third-party package identity/checksum/dependency edge. This is metadata
 evidence, not a complete product release rehearsal.
+
+The full experimental core/H3 rustdoc build with warnings denied also exposed
+pre-existing unresolved or private intra-doc links in the public core
+documentation. Corrected those links without modifying executable code.
+Both packages' combined-feature documentation now builds with warnings
+denied; the Linux strict transport workflow retains that check. The leaf
+package itself had already passed warning-denied all-feature rustdoc.

@@ -1,7 +1,7 @@
 //! Server lifecycle handle.
 //!
-//! A [`ServerHandle`] is returned by [`Server::start`] and provides control
-//! over the running server: readiness signaling, graceful/forced shutdown,
+//! A [`ServerHandle`] is returned by [`Server::start`](crate::server::Server::start)
+//! and provides control over the running server: readiness signaling, graceful/forced shutdown,
 //! and waiting for completion.
 //!
 //! # Lifecycle

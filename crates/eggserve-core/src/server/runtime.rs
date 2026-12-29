@@ -66,7 +66,8 @@ impl RuntimeState {
     /// Returns [`crate::server::errors::ServerError::Config`] when a
     /// hand-constructed [`RuntimeConfig`] violates the shared runtime kernel,
     /// response policy, or semaphore bounds. Running servers obtain their
-    /// context from [`Server::start`] or [`Server::start_with_service`],
+    /// context from [`Server::start`](crate::server::Server::start) or
+    /// [`Server::start_with_service`](crate::server::Server::start_with_service),
     /// which validate before constructing permits.
     pub fn try_new(config: &RuntimeConfig) -> Result<Self, crate::server::errors::ServerError> {
         Self::with_ops(config, crate::ops::OpsContext::global().clone())
@@ -107,7 +108,8 @@ impl RuntimeState {
 
     /// Construct an explicit admission context for legacy adapter migration
     /// and low-level tests. Running servers must obtain their context from
-    /// [`Server::start`] or [`Server::start_with_service`].
+    /// [`Server::start`](crate::server::Server::start) or
+    /// [`Server::start_with_service`](crate::server::Server::start_with_service).
     #[doc(hidden)]
     pub fn new_for_testing(max_file_streams: usize) -> Self {
         debug_assert!(
