@@ -17,6 +17,7 @@ workspace = true
 
 [features]
 default = []
+pqc = ["eggnet-tls/pqc", "quinn/rustls-aws-lc-rs"]
 
 [dependencies]
 # Keep this compatibility set together. These are intentionally direct here,
@@ -30,7 +31,7 @@ quinn = { version = "0.11.11", default-features = false, features = ["runtime-to
 # primitives <- server <- h3; server never depends upward on H3.
 eggserve-primitives = { path = "../eggserve-primitives", version = "0.2.5" }
 eggserve-server = { path = "../eggserve-server", version = "0.5.3" }
-eggnet-tls = { path = "../eggnet-tls", version = "0.2.6", default-features = false }
+eggnet-tls = { path = "../eggnet-tls", version = "0.2.7", default-features = false }
 # QUIC TLS assembly is H3-owned (TLS 1.3, h3 ALPN, no 0-RTT); reusable
 # identity parsing stays in eggnet-tls. The rustls security floor
 # (Plan 218, RUSTSEC-2026-0285) is declared once in the root

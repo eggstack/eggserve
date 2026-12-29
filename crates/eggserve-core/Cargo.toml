@@ -34,6 +34,7 @@ features = ["http2", "http3", "tls", "http-interop", "tower"]
 default = []
 http2 = ["hyper/http2", "hyper-util/http2", "eggnet-tls?/http2"]
 tls = ["dep:eggnet-tls", "dep:rustls", "dep:tokio-rustls"]
+tls-pqc = ["tls", "eggnet-tls/pqc"]
 http3 = ["tls", "dep:eggserve-h3"]
 http-interop = ["eggserve-server/http-interop"]
 tower = ["http-interop", "eggserve-server/tower"]
@@ -45,7 +46,7 @@ python-bindings-internal = ["eggserve-static/python-bindings-internal"]
 windows-adversarial-qualification = []
 
 [dependencies]
-eggnet-tls = { path = "../eggnet-tls", version = "0.2.6", optional = true, default-features = false }
+eggnet-tls = { path = "../eggnet-tls", version = "0.2.7", optional = true, default-features = false }
 eggserve-primitives = { path = "../eggserve-primitives", version = "0.2.5" }
 eggserve-server = { path = "../eggserve-server", version = "0.5.3" }
 eggserve-static = { path = "../eggserve-static", version = "0.5.3" }
