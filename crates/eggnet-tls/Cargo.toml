@@ -9,8 +9,8 @@ description = "Neutral rustls server identity, client-auth, trust, and reload co
 keywords = ["tls", "rustls", "mtls", "sni", "security"]
 categories = ["network-programming", "authentication"]
 rust-version.workspace = true
-readme = "../../README.md"
-include = ["src/**", "tests/**", "LICENSE"]
+readme = "README.md"
+include = ["src/**", "tests/**", "LICENSE", "README.md"]
 
 [lints]
 workspace = true

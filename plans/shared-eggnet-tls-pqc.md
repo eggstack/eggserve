@@ -21,4 +21,11 @@ Decision: extend the existing published `eggnet-tls` crate in place. It has no E
 - EggServe: consume the same release in its TCP TLS and separately in its experimental H3 adapter. Include SNI/reload and existing client-auth tests. Caller-owned plaintext HTTP/1 and the static eepsite origin are not TLS surfaces; this is independent of EggServe #21.
 - EggFetch: rebase its already-qualified per-client approach onto the shared crate only after preserving the exact stock artifact, compatibility, and HTTP/3 contract. No EggFetch change is required to begin the crate work.
 
-Status: decision and acceptance contract only; implementation, qualification, and downstream updates are not completed.
+Status: the shared provider and strict SNI implementation are merged to main
+(PRs #22 and #23). Three-platform Rust 1.89 checks and the unpublished 0.2.7
+package rehearsal passed on the qualified source; see the renewal evidence at
+[package rehearsal](https://github.com/eggstack/eggserve/actions/runs/50943599777)
+and [post-merge native qualification](https://github.com/eggstack/eggserve/actions/runs/50948637211).
+This does not publish the crate or qualify downstream releases. Publication is a
+separate maintainer-controlled action, after the exact publication candidate's
+package and CI checks pass.
