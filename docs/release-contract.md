@@ -2,26 +2,22 @@
 
 This document defines the exact product surface, behavioral guarantees, and compatibility commitments for eggserve's first public release. It is the normative reference for what eggserve ships, what is stable, what is experimental, and what is internal.
 
-Published baseline: the 0.5.3 patch line was published on 2026-12-10 (Plan
-345): `eggserve-server`/`eggserve-static`/`eggserve-h3`/`eggserve-core 0.5.3`,
-`eggserve-primitives`/`eggserve-bin 0.2.5`, `eggnet-tls 0.2.6`, and wheel
-`eggserve 0.5.3`. Previous published versions remain resolvable.
-
-Product development source prepares the `0.5.4` patch line (Plan 349) on
-top of the published `0.5.3` baseline, and carries the unreleased static
-eepsite and experimental strict hybrid TLS changes. The neutral leaf is
-already published at `eggnet-tls 0.2.7` (2026-12-29); it is independently
-versioned, and the `0.5.4` line requires `^0.2.7`. The wheel version follows
-`eggserve-server`, not the root workspace version. Do not publish changed
-product source under existing versions or describe the development source as
-a released artifact.
+Published baseline: the 0.5.4 patch line was published on 2026-12-30 (Plan
+349): `eggserve-server`/`eggserve-static`/`eggserve-h3`/`eggserve-core 0.5.4`,
+`eggserve-primitives`/`eggserve-bin 0.2.6`, `eggnet-tls 0.2.7`, and wheel
+`eggserve 0.5.4`. The neutral leaf `eggnet-tls 0.2.7` was published separately
+on 2026-12-29 and was not republished with the product crates; it is
+independently versioned, and every product floor requires `^0.2.7`. The
+previous `0.5.3` line (`eggnet-tls 0.2.6`, published 2026-12-10) and earlier
+versions remain resolvable. The wheel version follows `eggserve-server`, not
+the root workspace version. Do not publish changed product source under
+existing versions or describe the development source as a released artifact.
 
 Stable Rust API changes follow the pre-1.0 rule in
 [api-stability.md](api-stability.md): patch releases preserve source
 compatibility; an intentional breaking change requires an explicit minor
-transition, release notes, and migration guidance. The current `main` tree
-declares the pending `0.5.4` patch line but is not the published
-patch tree. The `0.5.0` line, dated 2026-10-22, carries the post-`0.4.0`
+transition, release notes, and migration guidance. The current `main` tree is
+the published `0.5.4` patch tree. The `0.5.0` line, dated 2026-10-22, carries the post-`0.4.0`
 fix batch; the outbound response-conversion
 transition (Plan 171) shipped in the `0.2.0` line. It is not a patch-level
 compatibility promise for `0.1.x`.
@@ -36,9 +32,9 @@ with abi3 stable ABI (`>=3.11`, one `cp311-abi3` wheel per platform, proven
 by a build-once/test-many ABI proof) on Linux, macOS, and Windows. A second,
 additive family ships `cp314-cp314t` wheels for free-threaded CPython 3.14t
 on Linux x86_64 (glibc), macOS arm64, and Windows x86_64 as **Stable**
-(the family is built and qualified, and the published PyPI `0.5.3` set
-carries the three `cp314-cp314t` wheels; the earlier PyPI `0.2.5` set
-carried only the `cp311-abi3` family)
+(the family is built and qualified, and the published PyPI `0.5.4` set
+carries the three `cp314-cp314t` wheels (as did `0.5.3`); the earlier PyPI
+`0.2.5` set carried only the `cp311-abi3` family)
 (Plan 333); it is built and smoked with a free-threaded interpreter and keeps
 the extension's GIL-free declaration explicit. The wheels contain the
 matching platform-native extension and its extension-backed CLI entry point.
@@ -50,16 +46,16 @@ musl free-threaded builds are not supported.
 | Artifact | Description | Distribution |
 |----------|-------------|--------------|
 | `eggserve` binary | CLI static file server | `cargo install` |
-| `eggserve-core` crate | Rust compatibility/composition umbrella over the direct primitives, runtime, static-serving, TLS, and optional protocol adapters | crates.io (published `0.5.3`, Plan 345, 2026-12-10) |
-| Python wheel `eggserve` | Python package containing the native extension, CLI entry point, and Rust primitives | PyPI (published `0.5.3`, thirteen wheels on ten platform tags — ten `cp311-abi3` and the three Stable `cp314-cp314t` wheels; the previous `0.2.5` set carried only the `cp311-abi3` family, because the wheel version now marches `eggserve-server`) |
+| `eggserve-core` crate | Rust compatibility/composition umbrella over the direct primitives, runtime, static-serving, TLS, and optional protocol adapters | crates.io (published `0.5.4`, Plan 349, 2026-12-30) |
+| Python wheel `eggserve` | Python package containing the native extension, CLI entry point, and Rust primitives | PyPI (published `0.5.4`, thirteen wheels on ten platform tags — ten `cp311-abi3` and the three Stable `cp314-cp314t` wheels; the previous `0.2.5` set carried only the `cp311-abi3` family, because the wheel version now marches `eggserve-server`) |
 
 The Python wheel's PyPI description is the repository README, byte for
 byte: `crates/eggserve-python/README.md` is a copy of the root `README.md`,
 and `scripts/check-python-release-metadata.py` fails the release preflight
-if the two ever diverge (Plan 343). The published `eggserve 0.5.3` file
+if the two ever diverge (Plan 343). The published `eggserve 0.5.4` file
 carries that full description — PyPI does not allow a released file's
 metadata to be edited, so the earlier `0.5.2` set keeps the short
-description and this line is the one that ships the README.
+description; the `0.5.3` and `0.5.4` lines ship the README.
 
 ### Release manifest provenance
 
@@ -79,7 +75,7 @@ records the limitation of the current manifest.
 |---------|---------|---------|
 | (none) | Yes | Core server + primitives |
 | `python-bindings-internal` | No | `ResolvedFile` extraction methods for Python bindings only |
-| `tls-pqc` (core), `pqc` (neutral TLS and direct H3) | No | Unreleased explicit hybrid exchange APIs; strict TLS 1.3 requires X25519MLKEM768, with no resumption or early data; ordinary TLS, CLI/Python defaults, H3 tier and certificate authentication unchanged. See [TLS](tls.md). |
+| `tls-pqc` (core), `pqc` (neutral TLS and direct H3) | No | Experimental explicit hybrid exchange APIs, released in `0.5.4` with `eggnet-tls 0.2.7`; strict TLS 1.3 requires X25519MLKEM768, with no resumption or early data; ordinary TLS, CLI/Python defaults, H3 tier and certificate authentication unchanged. See [TLS](tls.md). |
 | `http2` | No | Experimental bounded native Rust HTTP/2 runtime; Plans 186, 190, and 191 close qualification at the experimental tier (191 adds two-family interop, h2spec classification, and flow-control/load evidence; browser/platform evidence, trailer-scope determinism, and safe stream-reset/wire-progress remain open); not enabled by the Python compatibility facade |
 | `http3` | No | Experimental bounded native Rust HTTP/3/QUIC runtime; Plans 188, 190, 192, 193, 194, 195, and 213 close at the experimental tier — Plan 213 isolates the direct H3/QUIC package boundary and records deterministic, manual, and blocked qualification evidence; Plan 192 is `BLOCKED` on the latest released stack (`h3` 0.0.8 / `h3-quinn` 0.0.10 / Quinn 0.11.11) with upstream `hyperium/h3#338` unfixed and the `#262` stream-drop remainder open, plus incomplete independent-client, adversarial-wire, and cross-platform runtime evidence; Plan 193 (2026-09-10) closed at preflight without entering promotion qualification (unmet Plan 192 prerequisite) after re-checking the unchanged candidate and inventorying missing evidence; Plan 194 bounds the H3 response-producer wait with an absolute no-progress deadline (empty chunks are not progress) without changing the tier; Plan 195 correctively qualifies that bound (shutdown-race and observability regressions) without changing the tier; not enabled by the Python compatibility facade |
 

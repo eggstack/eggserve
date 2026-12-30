@@ -152,7 +152,10 @@ corrective line `server`/`static`/`h3`/`core 0.5.0`, `primitives 0.2.3`,
 `bin 0.2.3`, wheel `0.2.5`. Plan 338 prepared the `0.5.2` patch line and
 Plan 342 published it; Plan 345 published the next patch line
 `server`/`static`/`h3`/`core 0.5.3`, `primitives`/`bin 0.2.5`,
-`eggnet-tls 0.2.6` (unchanged, not republished), wheel `0.5.3`.
+`eggnet-tls 0.2.6` (unchanged, not republished), wheel `0.5.3`; and Plan
+349 published the `0.5.4` patch line `server`/`static`/`h3`/`core 0.5.4`,
+`primitives`/`bin 0.2.6`, `eggnet-tls 0.2.7` (published separately
+2026-12-29, not republished), wheel `0.5.4`.
 Existing top-level paths retain compatibility glue for Python, H2/H3, TLS,
 and legacy configuration; request/service/tunnel/canonical types are facades
 over the direct authorities — the canonical request/response vocabulary has
@@ -168,13 +171,14 @@ drift bound, not shared kernels. Static/path/filesystem types are facades over t
 `eggserve-static` authority (no second parser, resolver, planner, or MIME
 table; `src/fs`, `src/path`, and `src/mime.rs` are deleted and the
 topology gate rejects their return). The current tree is the published
-`eggserve-server`/`static`/`h3`/`core 0.5.3` / `primitives 0.2.5` /
-`bin 0.2.5` / `eggnet-tls 0.2.6` / wheel `0.5.3` patch line (Plan 345); the
-previous published line is `eggserve-server`/`static`/`h3`/`core 0.5.2` /
-`primitives 0.2.4` / `bin 0.2.4` / wheel `0.5.2` (Plan 342; Plan 305 published the
-superseded `0.5.0` line and Plan 300 published the
-superseded `0.4.0` line and Plan 226 executed the original `0.2.0`
-transition; never publish this line as `0.1.x`). H2 dispatches through the single contract as transport glue,
+`eggserve-server`/`static`/`h3`/`core 0.5.4` / `primitives 0.2.6` /
+`bin 0.2.6` / `eggnet-tls 0.2.7` / wheel `0.5.4` patch line (Plan 349); the
+previous published line is `eggserve-server`/`static`/`h3`/`core 0.5.3` /
+`primitives`/`bin 0.2.5` / `eggnet-tls 0.2.6` / wheel `0.5.3` (Plan 345;
+Plan 342 published the `0.5.2` line, Plan 305 published the superseded
+`0.5.0` line, Plan 300 published the superseded `0.4.0` line, and Plan 226
+executed the original `0.2.0` transition; never publish this line as
+`0.1.x`). H2 dispatches through the single contract as transport glue,
 and `server/connection/tunnel.rs` stays deleted. The `eggserve_core::layers` module exposes
 the direct crates for migration; new consumers should name the direct leaf
 crate they need. The downstream fixture

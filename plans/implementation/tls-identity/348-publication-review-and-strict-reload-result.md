@@ -1,6 +1,6 @@
 # 348 — publication review and strict reload result
 
-Status: active. Review the unpublished eggnet-tls 0.2.7 leaf and merged
+Status: implemented (closure: `plans/closure/tls-identity/348-publication-review-and-strict-reload-result.md`, closed). Review the unpublished eggnet-tls 0.2.7 leaf and merged
 Plan 347 embedding adapters against the last published product line.
 
 The strict reload handle intentionally ignores unvalidated raw replacements

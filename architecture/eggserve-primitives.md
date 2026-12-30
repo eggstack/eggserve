@@ -13,7 +13,7 @@ dependencies.
 
 ## Manifest
 
-- Crate version: `0.2.4` (`crates/eggserve-primitives/Cargo.toml:3`; pending patch line — the published `0.2.3` shipped with the `0.5.0` line via Plan 305).
+- Crate version: `0.2.6` (`crates/eggserve-primitives/Cargo.toml:3`; published patch line via Plan 349 — the previous published `0.2.5` shipped with the `0.5.3` line via Plan 345).
 - Crate root: `crates/eggserve-primitives/src/lib.rs` — single
   `pub mod primitives` plus glob re-export.
 - Production deps (`Cargo.toml`): `bytes`, `futures-util` only.

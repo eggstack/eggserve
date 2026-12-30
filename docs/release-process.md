@@ -142,22 +142,28 @@ The release metadata remains synchronized. Rust crates are published in
 dependency order only after routine CI and the local layered package gate pass.
 Crates.io publication is a manual maintainer action and must be confirmed
 before claiming downstream registry consumers are unblocked. The current
-published product line is the `0.5.x` Rust line (`eggnet-tls 0.2.6`;
-`eggserve-primitives 0.2.5`;
+published product line is the `0.5.x` Rust line (`eggnet-tls 0.2.7`;
+`eggserve-primitives 0.2.6`;
+`eggserve-server`/`eggserve-static`/`eggserve-h3`/`eggserve-core 0.5.4`;
+`eggserve-bin 0.2.6`; wheel `eggserve 0.5.4`; Plan 349), published
+2026-12-30 from tag `v0.5.4`; never roll back to `0.1.x`. The standalone
+neutral leaf was published separately at `eggnet-tls 0.2.7` on 2026-12-29
+([leaf record](#standalone-eggnet-tls-027-leaf-published-2026-12-29)) and was
+not republished with the product crates. The previous product line
+(`eggnet-tls 0.2.6`; `eggserve-primitives 0.2.5`;
 `eggserve-server`/`eggserve-static`/`eggserve-h3`/`eggserve-core 0.5.3`;
-`eggserve-bin 0.2.5`; wheel `eggserve 0.5.3`; Plan 345), published
-2026-12-10 from tag `v0.5.3`; never roll back to `0.1.x`. The standalone
-neutral leaf has since moved to the published `eggnet-tls 0.2.7`
-(2026-12-29; [leaf record](#standalone-eggnet-tls-027-leaf-published-2026-12-29)).
-The previous product line (`eggserve-primitives 0.2.4`;
+`eggserve-bin 0.2.5`; wheel `eggserve 0.5.3`; Plan 345) was published
+2026-12-10 from tag `v0.5.3`, and the earlier `0.5.2` line
+(`eggserve-primitives 0.2.4`;
 `eggserve-server`/`eggserve-static`/`eggserve-h3`/`eggserve-core 0.5.2`;
 `eggserve-bin 0.2.4`; wheel `eggserve 0.5.2`; Plan 342) was published
-2026-12-09 from tag `v0.5.2`, and the previous
+2026-12-09 from tag `v0.5.2`. The previous
 corrective line (`eggserve-primitives 0.2.3`;
 `eggserve-server`/`eggserve-static`/`eggserve-h3`/`eggserve-core 0.5.0`;
 `eggserve-bin 0.2.3`; wheel `eggserve 0.2.5`; Plan 305) was published
 2026-10-22 from tag `v0.5.0`; see
-[The `0.5.3` patch line](#the-053-patch-line-053--025--026-plan-345) and
+[The `0.5.4` patch line](#the-054-patch-line-054--026--027-plan-349),
+[The `0.5.3` patch line](#the-053-patch-line-053--025--026-plan-345), and
 [The `0.5.2` patch line](#the-052-patch-line-052--024--026-plan-338).
 
 The `0.4.0` line (`eggserve-primitives 0.2.2`;
@@ -177,8 +183,8 @@ and Plan 349 published it on 2026-12-29 from the corrected PR #26 source.
 The additive opt-in hybrid policy, strict reload result contract, and
 strict constructors are described in the [crate README](../crates/eggnet-tls/README.md).
 The leaf has no EggServe product dependency and is released independently;
-the published `0.5.3` product line still requires `^0.2.6` and was not
-republished for this leaf.
+it was not republished with the `0.5.4` product crates (the earlier `0.5.3`
+product line required `^0.2.6` and was not republished for this leaf).
 
 The standalone leaf record is in
 `plans/closure/tls-identity/348-publication-review-and-strict-reload-result.md`
@@ -187,8 +193,66 @@ The next coordinated product release must choose new unused versions,
 synchronize the core/static/server/H3 line and primitives/bin line,
 intra-workspace minimum requirements, Python manifest/pyproject metadata
 and maintained lockfiles, and rerun the full product gates. No wheel
-version derives from the leaf version. Do not reuse the existing 0.5.3
-or 0.2.5 product artifact versions.
+version derives from the leaf version. Do not reuse the existing 0.5.4
+or 0.2.6 product artifact versions.
+
+### The `0.5.4` patch line (`0.5.4` / `0.2.6` / `0.2.7`, Plan 349)
+
+Plan 349 published this patch line on 2026-12-30. The line is **published**:
+
+| Artifact | Published | Previous |
+|---|---|---|
+| `eggserve-server`, `eggserve-static`, `eggserve-h3`, `eggserve-core` | `0.5.4` | `0.5.3` |
+| `eggserve-primitives`, `eggserve-bin` | `0.2.6` | `0.2.5` |
+| `eggnet-tls` | `0.2.7` — published separately 2026-12-29, not republished | `0.2.6` |
+| wheel `eggserve` | `0.5.4` | `0.5.3` (13 files on 10 platform tags) |
+
+What this line carries:
+
+- The strict TLS reload result correction (Plan 348): validated strict
+  certificate rotations propagate the actual swap result, and raw or
+  classical replacements of a strict handle are rejected.
+- The experimental opt-in Rust strict hybrid TCP and direct H3 adapters
+  (Plan 347), using the shared `eggnet-tls 0.2.7` hybrid policy; H3 remains
+  experimental and single-identity, and ordinary TLS, CLI, and Python
+  defaults are unchanged.
+- The opt-in static eepsite origin (Plan 346): the minimal-fingerprint policy
+  suppresses `Date`, and `StaticEepsite` pairs it with confined static
+  serving without a TCP listener.
+- No public API, capability, feature-gate, or support-tier change: this is a
+  patch line on the `0.5.x` series, and the safe defaults are unchanged
+  (loopback bind, path confinement, no symlinks, no dotfiles, no directory
+  listing).
+
+`eggnet-tls 0.2.7` was published separately on 2026-12-29
+([leaf record](#standalone-eggnet-tls-027-leaf-published-2026-12-29)) and was
+**not** republished on this line. The root `[workspace.package] version`
+(`0.2.7`) is the `eggnet-tls` leaf line and the only inheritor of that table,
+and every product crate requires `^0.2.7`.
+
+#### crates.io publication order (manual maintainer action)
+
+Run from the release commit with a clean worktree, after routine CI and
+`bash scripts/verify-cargo-packages.sh --mode all` are green:
+
+```sh
+cargo publish -p eggserve-primitives --locked
+cargo publish -p eggserve-server --locked
+cargo publish -p eggserve-static --locked
+cargo publish -p eggserve-h3 --locked
+cargo publish -p eggserve-core --locked
+cargo publish -p eggserve-bin --locked
+```
+
+`eggnet-tls` is absent from that list on this line because it was already
+published at `0.2.7` and is not republished. Each step must be confirmed by
+registry visibility before the next one runs. Publication is not complete
+until a registry-only consumer resolves the published set.
+
+#### Release tag
+
+Tag and release only after both registries report the new versions. The tag is
+`v<rust-line>` (`v0.5.4`) and is a record, not a publication trigger.
 
 ### The `0.5.3` patch line (`0.5.3` / `0.2.5` / `0.2.6`, Plan 345)
 

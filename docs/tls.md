@@ -41,10 +41,10 @@ terminate TLS; it does not force TLS.
 
 ## Experimental Rust hybrid key exchange
 
-The unreleased EggServe source exposes the following opt-in APIs through
-`eggnet-tls 0.2.7`. The published EggServe 0.5.3 artifacts do not include
-these adapters. Enabling a Cargo feature alone does not require hybrid
-negotiation, and there is no CLI or Python PQC switch.
+The EggServe 0.5.4 artifacts expose the following opt-in APIs through
+`eggnet-tls 0.2.7` (published 2026-12-29). The earlier published EggServe
+0.5.3 artifacts do not include these adapters. Enabling a Cargo feature alone
+does not require hybrid negotiation, and there is no CLI or Python PQC switch.
 
 - For TCP, build `eggserve-core` with `tls-pqc` (also enables `tls`).
   Use `eggserve_core::tls::require_hybrid_tcp_config(chain, key, client_auth,

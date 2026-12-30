@@ -1,6 +1,16 @@
 # Changelog
 
-## Unreleased
+## 0.5.4 — published 2026-12-30 (Plans 346–349)
+
+Published on 2026-12-30 by Plan 349 from tag `v0.5.4`. The Rust line is
+`server`/`static`/`h3`/`core 0.5.4`, `primitives`/`bin 0.2.6`,
+`eggnet-tls 0.2.7`; the wheel is `0.5.4` with 13 files on 10 platform tags —
+ten `cp311-abi3` wheels and the three `cp314-cp314t` free-threaded wheels,
+with the GitHub README as the PyPI description byte for byte. `eggnet-tls
+0.2.7` was published separately on 2026-12-29 from the corrected PR #26
+source and was **not** republished with the product crates; every product
+floor requires it. It supersedes the `0.5.3` line (`primitives`/`bin 0.2.5`,
+`eggnet-tls 0.2.6`, wheel `0.5.3`), which stays resolvable.
 
 - **The `0.5.4` patch line and `eggnet-tls 0.2.7` (Plan 349).** The version
   line moves to `eggserve-server`/`static`/`h3`/`core 0.5.4`,

@@ -16,10 +16,12 @@ the `0.2.0` version transition and the Rust 1.89 MSRV move with no
 ownership change: additive `0.2.1` (Plan 272
 downstream embedding qualification), core-only `0.2.2` Tower repair (Plans
 274–275), and the `0.3.0` breaking embedding contract (Plans 285–286),
-carried forward on the `0.4.0` line via Plan 300 and then on the corrective
+carried forward on the `0.4.0` line via Plan 300, on the corrective
 `0.5.0` line via Plan 305 (`server`/`static`/`h3`/`core 0.5.0`,
-`primitives 0.2.3`, `bin 0.2.3`, wheel `0.2.5`). The crate is now at
-`0.5.3` on the published patch line; `0.5.2` is the previous published
+`primitives 0.2.3`, `bin 0.2.3`, wheel `0.2.5`), and on the `0.5.4` line
+via Plan 349 (`server`/`static`/`h3`/`core 0.5.4`, `primitives` 0.2.6,
+`bin` 0.2.6, `eggnet-tls` 0.2.7, wheel `0.5.4`). The crate is now at
+`0.5.4` on the published patch line; `0.5.3` is the previous published
 version.
 
 Plans 243–258 continue as an API-preserving maintenance index with no

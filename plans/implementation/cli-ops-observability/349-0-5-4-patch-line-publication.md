@@ -1,7 +1,8 @@
 # CLI, ops, and observability Milestone 349 — eggnet-tls 0.2.7 and 0.5.4 patch-line publication
 
-Status: active (closure:
-`plans/closure/cli-ops-observability/349-0-5-4-patch-line-publication.md`).
+Status: implemented (closure:
+`plans/closure/cli-ops-observability/349-0-5-4-patch-line-publication.md`,
+closed).
 
 Repository baseline: `1f5b34d` (`main`, merge of PR #26). The tree carries
 the strict TLS reload correction, the experimental strict hybrid transport
@@ -31,12 +32,12 @@ maintainer-selected `0.5.4` product patch line — six Rust crates on
 crates.io and the `eggserve` wheel on PyPI — and close the release record
 with registry-only consumer proof.
 
-| Artifact | Pending | Most recently published |
+| Artifact | Selected | Most recently published at selection |
 |---|---|---|
 | `eggnet-tls` | `0.2.7` — **published 2026-12-29** | `0.2.6` |
-| `eggserve-server`, `eggserve-static`, `eggserve-h3`, `eggserve-core` | `0.5.4` | `0.5.3` |
-| `eggserve-primitives`, `eggserve-bin` | `0.2.6` | `0.2.5` |
-| wheel `eggserve` | `0.5.4` | `0.5.3` (13 files on 10 platform tags) |
+| `eggserve-server`, `eggserve-static`, `eggserve-h3`, `eggserve-core` | `0.5.4` — **published 2026-12-30** | `0.5.3` |
+| `eggserve-primitives`, `eggserve-bin` | `0.2.6` — **published 2026-12-30** | `0.2.5` |
+| wheel `eggserve` | `0.5.4` — **published 2026-12-30** | `0.5.3` (13 files on 10 platform tags) |
 
 Facts that constrain the sequence:
 
@@ -56,19 +57,19 @@ Facts that constrain the sequence:
   is source-compatible; no public capability, feature-gate, or support-tier
   change is included.
 
-## 2. Registry reality at the baseline (2026-12-29)
+## 2. Registry reality after publication (2026-12-30)
 
 Read live from the crates.io and PyPI APIs:
 
 | Registry | Crate / project | Published versions |
 |---|---|---|
-| crates.io | `eggnet-tls` | `0.2.0`, `0.2.6`, and `0.2.7` from this milestone |
-| crates.io | `eggserve-core` / `eggserve-server` / `eggserve-h3` / `eggserve-static` | `0.5.3` |
-| crates.io | `eggserve-primitives` / `eggserve-bin` | `0.2.5` |
-| PyPI | `eggserve` | `0.1.0`, `0.2.0`, `0.2.4`, `0.2.5`, `0.5.2`, `0.5.3` |
+| crates.io | `eggnet-tls` | `0.2.0`, `0.2.6`, `0.2.7` |
+| crates.io | `eggserve-core` / `eggserve-server` / `eggserve-h3` / `eggserve-static` | `0.5.3`, `0.5.4` |
+| crates.io | `eggserve-primitives` / `eggserve-bin` | `0.2.5`, `0.2.6` |
+| PyPI | `eggserve` | `0.1.0`, `0.2.0`, `0.2.4`, `0.2.5`, `0.5.2`, `0.5.3`, `0.5.4` |
 
 The new product versions `0.5.4` / `0.2.6` and the PyPI `0.5.4` release
-were confirmed unused before the bump.
+were confirmed unused before the bump and are now published.
 
 ## 3. Publication order
 
@@ -124,7 +125,7 @@ Review and merge PR #26, verify the corrected source, confirm the version is
 unused, package, publish, confirm registry visibility and checksum, and run
 registry-only lean/PQC consumer proofs.
 
-### WP-B — Version bump, lockfiles, and metadata review
+### WP-B — Version bump, lockfiles, and metadata review (completed)
 
 Raise `eggserve-server`/`eggserve-static`/`eggserve-h3`/`eggserve-core`
 to `0.5.4`, `eggserve-primitives`/`eggserve-bin` to `0.2.6`, the excluded
@@ -137,7 +138,7 @@ keywords, categories, MSRV, package include list, docs.rs features) and mark
 the excluded Python crate `publish = false`. Add the `0.5.4` changelog
 entry and record the milestone in the registry and roadmap.
 
-### WP-C — Full release gates
+### WP-C — Full release gates (completed)
 
 Run the complete local pre-release suite: metadata sync and self-tests,
 wheel-matrix validate/self-test, release-wheel-set self-test,
@@ -147,7 +148,7 @@ full`, and `bash scripts/verify-cargo-packages.sh --mode all`. Commit and
 merge the release metadata branch; require exact-SHA hosted CI green on the
 release commit.
 
-### WP-D — Release rehearsal and crates.io publication
+### WP-D — Release rehearsal and crates.io publication (completed)
 
 Dispatch `release.yml` with `publish_target: none` on the release commit
 and require the aggregate to report 13 entries on 10 platform tags. Then
@@ -155,7 +156,7 @@ publish the six product crates in dependency order with registry visibility
 confirmed between steps, recording each checksum. `eggnet-tls 0.2.7` is
 already published and is not republished.
 
-### WP-E — PyPI publication
+### WP-E — PyPI publication (completed)
 
 Dispatch `release.yml` with `publish_target: pypi` on the release commit.
 Wait for the aggregate to report the 13 required entries, run the
@@ -164,7 +165,7 @@ approve the protected `pypi` environment only after the aggregate and the
 three soak records are green, confirm publication succeeds, and review the
 post-publication smoke lanes (including the three GIL-free assertions).
 
-### WP-F — Tag, consumer proof, documentation sweep, closure
+### WP-F — Tag, consumer proof, documentation sweep, closure (completed)
 
 After both registries report the new versions: create and push the
 annotated tag `v0.5.4`, create the GitHub Release, run the registry-only
