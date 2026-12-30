@@ -95,6 +95,13 @@ Bounded inputs (`crates/eggnet-tls/src/lib.rs`):
 | Max certificates per identity chain | 8 | `MAX_IDENTITY_CHAIN` |
 | Max trust/CRL PEM input | 1 MiB | `MAX_TRUST_PEM_BYTES` |
 
+The unreleased `cnsa2_draft_tcp` module is an independent typed TCP
+client/server configuration under the existing `pqc` Cargo feature. Its
+algorithm restrictions, matching-key identities and explicit WebPKI trust/CRL
+checks do not establish complete CNSA PKIX validation. It accepts no raw
+configuration or reload handle and changes no hybrid/legacy behavior. See
+[the crate guide](../crates/eggnet-tls/README.md) for the scope and limits.
+
 ## Consumer contract
 
 EggServe re-exports the crate through `eggserve_core::tls` to preserve the

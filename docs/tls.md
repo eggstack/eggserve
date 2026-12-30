@@ -232,6 +232,16 @@ Python projection:
   exposed. Material crosses via paths/bytes copied into native validated state,
   never as retained mutable buffers.
 
+## Draft TCP algorithm profile (unreleased shared leaf)
+
+The `eggnet-tls` source crate has a separate explicit, experimental
+`cnsa2_draft_tcp` API behind its existing `pqc` feature. It provides TLS 1.3
+algorithm restrictions, explicit private trust and required CRLs for
+caller-owned TCP transports. It is not a complete CNSA PKIX profile or
+certification, is not configurable through the EggServe CLI or Python, and
+does not cover QUIC/H3. See the [crate guide](../crates/eggnet-tls/README.md)
+for construction and limitations.
+
 ## Handshake timeout
 
 TLS handshakes are bounded by `tls_handshake_timeout` (CLI `--header-timeout`, default 10 seconds; Rust callers also set `RuntimeConfig.tls_handshake_timeout` directly). The CLI flag sets both `header_read_timeout` and `tls_handshake_timeout`, so one documented window covers both phases. A client that opens a TCP connection but never completes the TLS handshake will hold a connection permit for at most that duration; after timeout the connection is dropped silently. The connection-permit semaphore prevents an unbounded number of pending handshakes, and the per-handshake timeout prevents a single slow client from holding a permit indefinitely. Permits recover after timeout; new handshakes succeed.
