@@ -1,0 +1,186 @@
+name: Experimental draft TCP profile qualification
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'crates/eggnet-tls/**'
+      - '.github/workflows/cnsa2-tcp-qualification.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  native:
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@fa04a1451ff1842e2626ccb99004d0195b455a88
+        with:
+          toolchain: "1.89.0"
+      - name: Lean and opt-in unit coverage
+        run: |
+          cargo test --locked -p eggnet-tls --lib --no-default-features
+          cargo test --locked -p eggnet-tls --lib --features pqc
+          cargo test --locked -p eggnet-tls --features pqc --test cnsa2_tcp --no-run
+
+  private-tcp:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - profile: workspace-msrv
+            rust: "1.89.0"
+          - profile: eggfetch-floor
+            rust: "1.95.0"
+    env:
+      PROFILE: "${{ matrix.profile }}"
+      CARGO_INCREMENTAL: "0"
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@fa04a1451ff1842e2626ccb99004d0195b455a88
+        with:
+          toolchain: "${{ matrix.rust }}"
+          components: rustfmt
+      - name: Formatting evidence
+        shell: bash
+        run: |
+          for file in crates/eggnet-tls/src/cnsa2_draft_tcp.rs crates/eggnet-tls/tests/cnsa2_tcp.rs; do
+            echo "FORMATTED_BEGIN $file"
+            rustfmt --edition 2021 --emit stdout "$file"
+            echo "FORMATTED_END $file"
+          done
+      - name: Disposable private trust and native Rust TCP tests
+        shell: bash
+        run: |
+          set -euo pipefail
+          umask 077
+          repo="$PWD"
+          git rev-parse HEAD
+          rustc -V
+          openssl version
+          openssl list -signature-algorithms | grep -i ML-DSA-87
+          # No network fixture dependencies other than Cargo's crates.io resolve.
+          lab=$(mktemp -d "$RUNNER_TEMP/cnsa2-tcp.XXXXXX")
+          trap 'rm -rf "$lab"' EXIT
+          cd "$lab"
+          mkdir -p fixtures src
+          cd fixtures
+          openssl genpkey -algorithm ML-DSA-87 -out ca.key
+          openssl req -new -x509 -key ca.key -subj /CN=Private-MLDSA87-CA -days 2 -set_serial 1 -out ca.pem -addext 'subjectKeyIdentifier=hash' -addext 'basicConstraints=critical,CA:TRUE' -addext 'keyUsage=critical,keyCertSign,cRLSign'
+          openssl genpkey -algorithm ML-DSA-87 -out other.key
+          openssl req -new -x509 -key other.key -subj /CN=Other-Private-CA -days 2 -set_serial 7 -out other.pem -addext 'subjectKeyIdentifier=hash' -addext 'basicConstraints=critical,CA:TRUE' -addext 'keyUsage=critical,keyCertSign,cRLSign'
+          cat > server.ext <<'EOF'
+          basicConstraints=critical,CA:FALSE
+          keyUsage=critical,digitalSignature
+          extendedKeyUsage=serverAuth
+          subjectAltName=DNS:localhost
+          subjectKeyIdentifier=hash
+          authorityKeyIdentifier=keyid
+          crlDistributionPoints=URI:http://127.0.0.1:1/ca.crl
+          EOF
+          cat > client.ext <<'EOF'
+          basicConstraints=critical,CA:FALSE
+          keyUsage=critical,digitalSignature
+          extendedKeyUsage=clientAuth
+          subjectKeyIdentifier=hash
+          authorityKeyIdentifier=keyid
+          crlDistributionPoints=URI:http://127.0.0.1:1/ca.crl
+          EOF
+          openssl genpkey -algorithm ML-DSA-87 -out server.key
+          openssl req -new -key server.key -subj /CN=localhost -out server.csr
+          openssl x509 -req -in server.csr -CA ca.pem -CAkey ca.key -set_serial 2 -days 1 -extfile server.ext -out server.pem
+          openssl genpkey -algorithm ML-DSA-87 -out client.key
+          openssl req -new -key client.key -subj /CN=TestClient -out client.csr
+          openssl x509 -req -in client.csr -CA ca.pem -CAkey ca.key -set_serial 3 -days 1 -extfile client.ext -out client.pem
+          openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:2048 -out rsa.key 2>/dev/null
+          openssl req -new -key rsa.key -subj /CN=localhost -out rsa.csr
+          openssl x509 -req -in rsa.csr -CA ca.pem -CAkey ca.key -set_serial 4 -days 1 -extfile server.ext -out rsa.pem
+          openssl req -new -x509 -key rsa.key -subj /CN=Classical-CA -days 2 -set_serial 5 -out classical-ca.pem -addext 'subjectKeyIdentifier=hash' -addext 'basicConstraints=critical,CA:TRUE' -addext 'keyUsage=critical,keyCertSign,cRLSign'
+          openssl x509 -req -in server.csr -CA classical-ca.pem -CAkey rsa.key -set_serial 6 -days 1 -extfile server.ext -out classical-signed.pem
+          touch index.txt other-index.txt classical-index.txt
+          printf '01\n' > crlnumber
+          printf '01\n' > other-crlnumber
+          printf '01\n' > classical-crlnumber
+          cat > ca.cnf <<'EOF'
+          [ca]
+          default_ca=local
+          [local]
+          database=index.txt
+          certificate=ca.pem
+          private_key=ca.key
+          crlnumber=crlnumber
+          default_md=default
+          default_crl_days=1
+          policy=policy_any
+          crl_extensions=crl_ext
+          [policy_any]
+          commonName=supplied
+          [crl_ext]
+          authorityKeyIdentifier=keyid:always
+          EOF
+          sed -e 's/database=index.txt/database=other-index.txt/' -e 's/certificate=ca.pem/certificate=other.pem/' -e 's/private_key=ca.key/private_key=other.key/' -e 's/crlnumber=crlnumber/crlnumber=other-crlnumber/' ca.cnf > other.cnf
+          sed -e 's/database=index.txt/database=classical-index.txt/' -e 's/certificate=ca.pem/certificate=classical-ca.pem/' -e 's/private_key=ca.key/private_key=rsa.key/' -e 's/crlnumber=crlnumber/crlnumber=classical-crlnumber/' -e 's/default_md=default/default_md=sha384/' ca.cnf > classical.cnf
+          openssl ca -batch -gencrl -config ca.cnf -out good.crl.pem
+          openssl ca -batch -gencrl -config other.cnf -out other.crl.pem
+          openssl ca -batch -gencrl -config classical.cnf -out classical.crl.pem
+          openssl ca -batch -gencrl -config ca.cnf -crl_lastupdate 20200101000000Z -crl_nextupdate 20200102000000Z -out expired.crl.pem
+          openssl ca -batch -revoke server.pem -config ca.cnf
+          openssl ca -batch -gencrl -config ca.cnf -out revoked.crl.pem
+          openssl verify -CAfile ca.pem -purpose sslserver -verify_hostname localhost -CRLfile good.crl.pem -crl_check_all server.pem
+          openssl verify -CAfile ca.pem -purpose sslclient -CRLfile good.crl.pem -crl_check_all client.pem
+          openssl crl -in good.crl.pem -noout -verify -CAfile ca.pem
+          cd ..
+          export EGGNET_TLS_CNSA_FIXTURE_DIR="$lab/fixtures"
+          if [ "$PROFILE" = workspace-msrv ]; then
+            cd "$repo"
+            cargo test --locked -p eggnet-tls --features pqc --test cnsa2_tcp -- --ignored --nocapture --test-threads=1
+          else
+            # A standalone local path consumer, never a release dependency.
+            # Use the exact prior EggFetch registry provider versions.
+            mkdir -p tests
+            cp "$repo/crates/eggnet-tls/tests/cnsa2_tcp.rs" tests/
+            cat > Cargo.toml <<EOF
+          [package]
+          name = "cnsa2-tcp-floor-rehearsal"
+          version = "0.0.0"
+          edition = "2021"
+          publish = false
+          [features]
+          pqc = []
+          [dependencies]
+          eggnet-tls = { path = "$repo/crates/eggnet-tls", features = ["pqc"] }
+          rustls = { version = "=0.23.46", default-features = false, features = ["std", "ring", "aws_lc_rs", "tls12"] }
+          aws-lc-rs = { version = "=1.20.0", default-features = false }
+          aws-lc-sys = { version = "=0.48.0", default-features = false }
+          rustls-webpki = { version = "=0.103.16", default-features = false }
+          rustls-pki-types = { version = "=1.15.0", features = ["std"] }
+          EOF
+            cargo generate-lockfile
+            python3 - <<'PY'
+          import hashlib, pathlib, tomllib
+          blob = pathlib.Path('Cargo.lock').read_bytes()
+          pkgs = tomllib.loads(blob.decode())['package']
+          want = {'rustls':'0.23.46', 'aws-lc-rs':'1.20.0', 'aws-lc-sys':'0.48.0',
+                  'rustls-webpki':'0.103.16', 'rustls-pki-types':'1.15.0'}
+          for name, version in want.items():
+              selected = [p for p in pkgs if p['name']==name]
+              assert len(selected)==1 and selected[0]['version']==version, (name, selected)
+              print(name, version, selected[0]['checksum'])
+          print('floor rehearsal lock SHA256', hashlib.sha256(blob).hexdigest())
+          PY
+            cargo test --locked --features pqc --test cnsa2_tcp -- --ignored --nocapture --test-threads=1
+          fi
