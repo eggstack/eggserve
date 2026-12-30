@@ -12,9 +12,14 @@ use rustls::{
 };
 use std::collections::HashSet;
 use std::sync::Arc;
+use x509_parser::asn1_rs::Any;
 use x509_parser::certificate::X509Certificate;
-use x509_parser::extensions::{DistributionPointName, GeneralName, ParsedExtension, X509Extension};
-use x509_parser::prelude::{parse_x509_certificate, parse_x509_crl};
+use x509_parser::error::X509Error;
+use x509_parser::extensions::{
+    AuthorityKeyIdentifier, BasicConstraints, CRLDistributionPoints, DistributionPointName,
+    ExtendedKeyUsage, GeneralName, KeyIdentifier, KeyUsage, ParsedExtension, X509Extension,
+};
+use x509_parser::prelude::{parse_x509_certificate, parse_x509_crl, FromDer};
 use x509_parser::time::ASN1Time;
 use x509_parser::x509::AlgorithmIdentifier;
 
@@ -37,6 +42,14 @@ fn is_mldsa87(algorithm: &AlgorithmIdentifier<'_>) -> bool {
     algorithm.algorithm.to_id_string() == ML_DSA_87 && algorithm.parameters.is_none()
 }
 
+fn exact_extension<'a, T: FromDer<'a, X509Error>>(value: &'a [u8]) -> ProfileResult<()> {
+    let (rest, _) = T::from_der(value).map_err(|_| "invalid extension encoding")?;
+    if !rest.is_empty() {
+        return Err("trailing extension bytes");
+    }
+    Ok(())
+}
+
 fn extensions(extensions: &[X509Extension<'_>]) -> ProfileResult<()> {
     if extensions.len() > MAX_EXTENSIONS {
         return Err("too many extensions");
@@ -46,7 +59,18 @@ fn extensions(extensions: &[X509Extension<'_>]) -> ProfileResult<()> {
         if !seen.insert(&extension.oid) {
             return Err("duplicate extension");
         }
+        // The generic extension dispatcher discards a typed parser's remainder.
+        let (rest, _) = Any::from_der(extension.value).map_err(|_| "invalid extension encoding")?;
+        if !rest.is_empty() {
+            return Err("trailing extension bytes");
+        }
         match extension.parsed_extension() {
+            ParsedExtension::SubjectKeyIdentifier(_) => exact_extension::<KeyIdentifier<'_>>(extension.value)?,
+            ParsedExtension::AuthorityKeyIdentifier(_) => exact_extension::<AuthorityKeyIdentifier<'_>>(extension.value)?,
+            ParsedExtension::BasicConstraints(_) => exact_extension::<BasicConstraints>(extension.value)?,
+            ParsedExtension::KeyUsage(_) => exact_extension::<KeyUsage>(extension.value)?,
+            ParsedExtension::ExtendedKeyUsage(_) => exact_extension::<ExtendedKeyUsage<'_>>(extension.value)?,
+            ParsedExtension::CRLDistributionPoints(_) => exact_extension::<CRLDistributionPoints<'_>>(extension.value)?,
             ParsedExtension::ParseError { .. } | ParsedExtension::Unparsed => {
                 return Err("malformed extension");
             }
@@ -104,14 +128,21 @@ fn check_cert<'a>(
     let mut aki = false;
     let mut has_cdp = false;
     for extension in cert.extensions() {
-        if extension.critical && !matches!(extension.oid.to_id_string().as_str(),
-            "2.5.29.15" | "2.5.29.17" | "2.5.29.19" | "2.5.29.30" | "2.5.29.31" | "2.5.29.37") {
+        if extension.critical
+            && !matches!(
+                extension.oid.to_id_string().as_str(),
+                "2.5.29.15" | "2.5.29.17" | "2.5.29.19" | "2.5.29.30" | "2.5.29.31" | "2.5.29.37"
+            )
+        {
             return Err("critical extension outside restricted profile");
         }
         match extension.parsed_extension() {
             ParsedExtension::SubjectKeyIdentifier(id) => ski = !id.0.is_empty(),
             ParsedExtension::AuthorityKeyIdentifier(id) => {
-                aki = id.key_identifier.as_ref().is_some_and(|key| !key.0.is_empty());
+                aki = id
+                    .key_identifier
+                    .as_ref()
+                    .is_some_and(|key| !key.0.is_empty());
             }
             ParsedExtension::CRLDistributionPoints(points) => {
                 has_cdp = points.iter().any(|point| {
@@ -134,14 +165,23 @@ fn check_cert<'a>(
     if !ku.critical || !ski {
         return Err("missing critical key usage or subject key identifier");
     }
-    let bc = cert.basic_constraints().map_err(|_| "invalid basic constraints")?;
-    let eku = cert.extended_key_usage().map_err(|_| "invalid extended key usage")?;
+    let bc = cert
+        .basic_constraints()
+        .map_err(|_| "invalid basic constraints")?;
+    let eku = cert
+        .extended_key_usage()
+        .map_err(|_| "invalid extended key usage")?;
     let self_issued = cert.subject() == cert.issuer();
     if matches!(purpose, Purpose::Ca) {
         let bc = bc.ok_or("missing CA basic constraints")?;
-        if !bc.critical || !bc.value.ca || (self_issued && bc.value.path_len_constraint.is_some())
-            || !ku.value.key_cert_sign() || !ku.value.crl_sign() || ku.value.flags & !0x63 != 0
-            || eku.is_some() || (!self_issued && !aki)
+        if !bc.critical
+            || !bc.value.ca
+            || (self_issued && bc.value.path_len_constraint.is_some())
+            || !ku.value.key_cert_sign()
+            || !ku.value.crl_sign()
+            || ku.value.flags & !0x63 != 0
+            || eku.is_some()
+            || (!self_issued && !aki)
         {
             return Err("invalid CA constraints or usage");
         }
@@ -158,10 +198,18 @@ fn check_cert<'a>(
             Purpose::Client => eku.value.client_auth,
             Purpose::Ca => false,
         };
-        if self_issued || !aki || !has_cdp || !ku.value.digital_signature()
-            || ku.value.flags & !0x03 != 0 || !role_ok
-            || eku.value.any || eku.value.code_signing || eku.value.email_protection
-            || eku.value.ocsp_signing || eku.value.time_stamping || !eku.value.other.is_empty()
+        if self_issued
+            || !aki
+            || !has_cdp
+            || !ku.value.digital_signature()
+            || ku.value.flags & !0x03 != 0
+            || !role_ok
+            || eku.value.any
+            || eku.value.code_signing
+            || eku.value.email_protection
+            || eku.value.ocsp_signing
+            || eku.value.time_stamping
+            || !eku.value.other.is_empty()
             || bc.is_some_and(|ext| ext.value.ca || ext.value.path_len_constraint.is_some())
         {
             return Err("invalid TLS leaf usage or status metadata");
@@ -195,7 +243,11 @@ fn check_chain(
     now: ASN1Time,
 ) -> ProfileResult<()> {
     if intermediates.len() >= MAX_IDENTITY_CHAIN
-        || intermediates.iter().try_fold(leaf.as_ref().len(), |n, cert| n.checked_add(cert.as_ref().len()))
+        || intermediates
+            .iter()
+            .try_fold(leaf.as_ref().len(), |n, cert| {
+                n.checked_add(cert.as_ref().len())
+            })
             .is_none_or(|n| n > MAX_IDENTITY_PEM_BYTES)
     {
         return Err("certificate chain exceeds profile bounds");
@@ -215,7 +267,11 @@ fn check_chain(
     Ok(())
 }
 
-fn check_crl(der: &[u8], roots: &[CertificateDer<'_>], provider: &CryptoProvider) -> ProfileResult<i64> {
+fn check_crl(
+    der: &[u8],
+    roots: &[CertificateDer<'_>],
+    provider: &CryptoProvider,
+) -> ProfileResult<i64> {
     let (rest, crl) = parse_x509_crl(der).map_err(|_| "invalid CRL encoding")?;
     if !rest.is_empty()
         || crl.version().is_none_or(|version| version.0 != 1)
@@ -233,11 +289,18 @@ fn check_crl(der: &[u8], roots: &[CertificateDer<'_>], provider: &CryptoProvider
     }
     for entry in crl.iter_revoked_certificates() {
         extensions(entry.extensions())?;
-        if entry.extensions().iter().any(|ext| ext.critical || ext.oid.to_id_string() == "2.5.29.29") {
+        if entry
+            .extensions()
+            .iter()
+            .any(|ext| ext.critical || ext.oid.to_id_string() == "2.5.29.29")
+        {
             return Err("indirect or critical CRL entry extension");
         }
     }
-    if crl.next_update().is_none_or(|next| next <= crl.last_update()) {
+    if crl
+        .next_update()
+        .is_none_or(|next| next <= crl.last_update())
+    {
         return Err("invalid CRL update interval");
     }
     let mut issuer_known = false;
@@ -289,7 +352,9 @@ impl<V: ?Sized> ProfileVerifier<V> {
     ) -> Result<(), Error> {
         let now = time(now).map_err(verify_error)?;
         if now.timestamp() < self.root_not_before || now.timestamp() > self.root_not_after {
-            return Err(verify_error("configured trust root outside validity period"));
+            return Err(verify_error(
+                "configured trust root outside validity period",
+            ));
         }
         if now.timestamp() < self.crl_not_before {
             return Err(verify_error("CRL not yet valid"));
@@ -308,14 +373,25 @@ impl ServerCertVerifier for ProfileVerifier<rustls::client::WebPkiServerVerifier
         now: UnixTime,
     ) -> Result<ServerCertVerified, Error> {
         self.check(end_entity, intermediates, now, Purpose::Server)?;
-        self.inner.verify_server_cert(end_entity, intermediates, server_name, ocsp_response, now)
+        self.inner
+            .verify_server_cert(end_entity, intermediates, server_name, ocsp_response, now)
     }
 
-    fn verify_tls12_signature(&self, _: &[u8], _: &CertificateDer<'_>, _: &DigitallySignedStruct) -> Result<HandshakeSignatureValid, Error> {
+    fn verify_tls12_signature(
+        &self,
+        _: &[u8],
+        _: &CertificateDer<'_>,
+        _: &DigitallySignedStruct,
+    ) -> Result<HandshakeSignatureValid, Error> {
         Err(verify_error("TLS 1.2 unavailable in this profile"))
     }
 
-    fn verify_tls13_signature(&self, message: &[u8], cert: &CertificateDer<'_>, dss: &DigitallySignedStruct) -> Result<HandshakeSignatureValid, Error> {
+    fn verify_tls13_signature(
+        &self,
+        message: &[u8],
+        cert: &CertificateDer<'_>,
+        dss: &DigitallySignedStruct,
+    ) -> Result<HandshakeSignatureValid, Error> {
         self.inner.verify_tls13_signature(message, cert, dss)
     }
 
@@ -329,16 +405,32 @@ impl ServerCertVerifier for ProfileVerifier<rustls::client::WebPkiServerVerifier
 }
 
 impl ClientCertVerifier for ProfileVerifier<dyn ClientCertVerifier> {
-    fn verify_client_cert(&self, end_entity: &CertificateDer<'_>, intermediates: &[CertificateDer<'_>], now: UnixTime) -> Result<ClientCertVerified, Error> {
+    fn verify_client_cert(
+        &self,
+        end_entity: &CertificateDer<'_>,
+        intermediates: &[CertificateDer<'_>],
+        now: UnixTime,
+    ) -> Result<ClientCertVerified, Error> {
         self.check(end_entity, intermediates, now, Purpose::Client)?;
-        self.inner.verify_client_cert(end_entity, intermediates, now)
+        self.inner
+            .verify_client_cert(end_entity, intermediates, now)
     }
 
-    fn verify_tls12_signature(&self, _: &[u8], _: &CertificateDer<'_>, _: &DigitallySignedStruct) -> Result<HandshakeSignatureValid, Error> {
+    fn verify_tls12_signature(
+        &self,
+        _: &[u8],
+        _: &CertificateDer<'_>,
+        _: &DigitallySignedStruct,
+    ) -> Result<HandshakeSignatureValid, Error> {
         Err(verify_error("TLS 1.2 unavailable in this profile"))
     }
 
-    fn verify_tls13_signature(&self, message: &[u8], cert: &CertificateDer<'_>, dss: &DigitallySignedStruct) -> Result<HandshakeSignatureValid, Error> {
+    fn verify_tls13_signature(
+        &self,
+        message: &[u8],
+        cert: &CertificateDer<'_>,
+        dss: &DigitallySignedStruct,
+    ) -> Result<HandshakeSignatureValid, Error> {
         self.inner.verify_tls13_signature(message, cert, dss)
     }
 
@@ -370,8 +462,14 @@ impl Cnsa2PkixIdentity {
     pub fn from_pem(cert_pem: &[u8], key_pem: &[u8]) -> Result<Self, TlsError> {
         let identity = Cnsa2DraftIdentity::from_pem(cert_pem, key_pem)?;
         let provider = provider()?;
-        check_chain(&identity.certs[0], &identity.certs[1..], Purpose::Either, &provider, ASN1Time::now())
-            .map_err(|e| TlsError::InvalidKey(e.into()))?;
+        check_chain(
+            &identity.certs[0],
+            &identity.certs[1..],
+            Purpose::Either,
+            &provider,
+            ASN1Time::now(),
+        )
+        .map_err(|e| TlsError::InvalidKey(e.into()))?;
         Ok(Self(identity))
     }
 }
@@ -399,7 +497,9 @@ impl Cnsa2PkixTrust {
             let root = check_cert(der.as_ref(), Purpose::Ca, &provider)
                 .map_err(|e| TlsError::InvalidTrustRoots(e.into()))?;
             if root.issuer() != root.subject() || !root.validity().is_valid() {
-                return Err(TlsError::InvalidTrustRoots("expected current self-signed CA".into()));
+                return Err(TlsError::InvalidTrustRoots(
+                    "expected current self-signed CA".into(),
+                ));
             }
             root_not_before = root_not_before.max(root.validity().not_before.timestamp());
             root_not_after = root_not_after.min(root.validity().not_after.timestamp());
@@ -411,10 +511,19 @@ impl Cnsa2PkixTrust {
                 .map_err(|e| TlsError::InvalidCrl(e.into()))?;
             crl_not_before = crl_not_before.max(this_update);
         }
-        Ok(Self { trust, root_not_before, root_not_after, crl_not_before })
+        Ok(Self {
+            trust,
+            root_not_before,
+            root_not_after,
+            crl_not_before,
+        })
     }
 
-    fn verifier<V: ?Sized>(&self, inner: Arc<V>, provider: Arc<CryptoProvider>) -> ProfileVerifier<V> {
+    fn verifier<V: ?Sized>(
+        &self,
+        inner: Arc<V>,
+        provider: Arc<CryptoProvider>,
+    ) -> ProfileVerifier<V> {
         ProfileVerifier {
             inner,
             provider,
@@ -433,26 +542,40 @@ impl Cnsa2PkixTcpClientConfig {
     ///
     /// # Errors
     /// Invalid trust, client identity, or ALPN is rejected.
-    pub fn new(trust: &Cnsa2PkixTrust, identity: Option<&Cnsa2PkixIdentity>, alpn: Vec<Vec<u8>>) -> Result<Self, TlsError> {
+    pub fn new(
+        trust: &Cnsa2PkixTrust,
+        identity: Option<&Cnsa2PkixIdentity>,
+        alpn: Vec<Vec<u8>>,
+    ) -> Result<Self, TlsError> {
         crate::validate_alpn(&alpn)?;
         let provider = provider()?;
         let verifier = rustls::client::WebPkiServerVerifier::builder_with_provider(
-            Arc::clone(&trust.trust.roots), Arc::clone(&provider))
-            .with_crls(trust.trust.crls.clone())
-            .enforce_revocation_expiration()
-            .build()
-            .map_err(|e| TlsError::InvalidCrl(e.to_string()))?;
+            Arc::clone(&trust.trust.roots),
+            Arc::clone(&provider),
+        )
+        .with_crls(trust.trust.crls.clone())
+        .enforce_revocation_expiration()
+        .build()
+        .map_err(|e| TlsError::InvalidCrl(e.to_string()))?;
         let verifier = Arc::new(trust.verifier(verifier, Arc::clone(&provider)));
         let builder = ClientConfig::builder_with_provider(Arc::clone(&provider))
             .with_protocol_versions(&[&rustls::version::TLS13])
             .map_err(|e| TlsError::InvalidCryptoProvider(e.to_string()))?
-            .dangerous().with_custom_certificate_verifier(verifier);
+            .dangerous()
+            .with_custom_certificate_verifier(verifier);
         let mut config = if let Some(identity) = identity {
             let identity = &identity.0;
-            check_chain(&identity.certs[0], &identity.certs[1..], Purpose::Client, &provider, ASN1Time::now())
-                .map_err(|e| TlsError::InvalidKey(e.into()))?;
+            check_chain(
+                &identity.certs[0],
+                &identity.certs[1..],
+                Purpose::Client,
+                &provider,
+                ASN1Time::now(),
+            )
+            .map_err(|e| TlsError::InvalidKey(e.into()))?;
             validate_identity(&identity.certs, &identity.key, &provider)?;
-            builder.with_client_auth_cert(identity.certs.clone(), identity.key.clone_key())
+            builder
+                .with_client_auth_cert(identity.certs.clone(), identity.key.clone_key())
                 .map_err(|e| TlsError::InvalidKey(e.to_string()))?
         } else {
             builder.with_no_client_auth()
@@ -478,20 +601,32 @@ impl Cnsa2PkixTcpServerConfig {
     ///
     /// # Errors
     /// Invalid identity, trust or ALPN is rejected.
-    pub fn new(identity: &Cnsa2PkixIdentity, client_trust: Option<&Cnsa2PkixTrust>, alpn: Vec<Vec<u8>>) -> Result<Self, TlsError> {
+    pub fn new(
+        identity: &Cnsa2PkixIdentity,
+        client_trust: Option<&Cnsa2PkixTrust>,
+        alpn: Vec<Vec<u8>>,
+    ) -> Result<Self, TlsError> {
         crate::validate_alpn(&alpn)?;
         let provider = provider()?;
         let identity = &identity.0;
-        check_chain(&identity.certs[0], &identity.certs[1..], Purpose::Server, &provider, ASN1Time::now())
-            .map_err(|e| TlsError::InvalidKey(e.into()))?;
+        check_chain(
+            &identity.certs[0],
+            &identity.certs[1..],
+            Purpose::Server,
+            &provider,
+            ASN1Time::now(),
+        )
+        .map_err(|e| TlsError::InvalidKey(e.into()))?;
         validate_identity(&identity.certs, &identity.key, &provider)?;
         let verifier: Arc<dyn ClientCertVerifier> = if let Some(trust) = client_trust {
             let inner = rustls::server::WebPkiClientVerifier::builder_with_provider(
-                Arc::clone(&trust.trust.roots), Arc::clone(&provider))
-                .with_crls(trust.trust.crls.clone())
-                .enforce_revocation_expiration()
-                .build()
-                .map_err(|e| TlsError::InvalidCrl(e.to_string()))?;
+                Arc::clone(&trust.trust.roots),
+                Arc::clone(&provider),
+            )
+            .with_crls(trust.trust.crls.clone())
+            .enforce_revocation_expiration()
+            .build()
+            .map_err(|e| TlsError::InvalidCrl(e.to_string()))?;
             Arc::new(trust.verifier(inner, Arc::clone(&provider)))
         } else {
             rustls::server::WebPkiClientVerifier::no_client_auth()

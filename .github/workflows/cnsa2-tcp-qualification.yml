@@ -55,7 +55,7 @@ jobs:
       - uses: dtolnay/rust-toolchain@fa04a1451ff1842e2626ccb99004d0195b455a88
         with:
           toolchain: "${{ matrix.rust }}"
-          components: rustfmt
+          components: rustfmt, clippy
       - name: Formatting evidence
         shell: bash
         run: |
@@ -121,8 +121,9 @@ jobs:
           cp server.ext policy.ext
           printf '%s\n' 'certificatePolicies=1.2.3.4.5' >> policy.ext
           sed 's/basicConstraints=critical,CA:FALSE/basicConstraints=critical,CA:TRUE/' server.ext > critical-ca.ext
+          sed 's/subjectKeyIdentifier=hash/2.5.29.14=DER:04:01:01:00/' server.ext > trailing-ski.ext
           serial=20
-          for variant in ku-not-critical ku-extra no-eku any-eku no-cdp policy critical-ca; do
+          for variant in ku-not-critical ku-extra no-eku any-eku no-cdp policy critical-ca trailing-ski; do
             openssl x509 -req -in server.csr -CA ca.pem -CAkey ca.key -set_serial "$serial" -days 1 -extfile "$variant.ext" -out "$variant.pem"
             serial=$((serial+1))
           done
@@ -177,6 +178,8 @@ jobs:
           if [ "$PROFILE" = workspace-msrv ]; then
             cd "$repo"
             cargo test --locked -p eggnet-tls --features cnsa2-pkix --test cnsa2_tcp -- --ignored --nocapture --test-threads=1
+            cargo clippy --locked -p eggnet-tls --features cnsa2-pkix --all-targets -- -D warnings
+            cargo package --locked -p eggnet-tls --features cnsa2-pkix
           else
             # A standalone local path consumer, never a release dependency.
             # Use the exact prior EggFetch registry provider versions.
