@@ -39,7 +39,7 @@ enum Purpose {
 type ProfileResult<T> = Result<T, &'static str>;
 
 fn is_mldsa87(algorithm: &AlgorithmIdentifier<'_>) -> bool {
-    algorithm.algorithm == oid!(2.16.840.1.101.3.4.3.19) && algorithm.parameters.is_none()
+    algorithm.algorithm == oid!(2.16.840 .1 .101 .3 .4 .3 .19) && algorithm.parameters.is_none()
 }
 
 fn exact_extension<'a, T: FromDer<'a, X509Error>>(value: &'a [u8]) -> ProfileResult<()> {
@@ -668,15 +668,15 @@ mod tests {
         let (rest, null) = Any::from_der(&[0x05, 0x00]).unwrap();
         assert!(rest.is_empty());
         assert!(is_mldsa87(&AlgorithmIdentifier::new(
-            oid!(2.16.840.1.101.3.4.3.19),
+            oid!(2.16.840 .1 .101 .3 .4 .3 .19),
             None,
         )));
         assert!(!is_mldsa87(&AlgorithmIdentifier::new(
-            oid!(2.16.840.1.101.3.4.3.19),
+            oid!(2.16.840 .1 .101 .3 .4 .3 .19),
             Some(null),
         )));
         assert!(!is_mldsa87(&AlgorithmIdentifier::new(
-            oid!(2.16.840.1.101.3.4.3.18),
+            oid!(2.16.840 .1 .101 .3 .4 .3 .18),
             None,
         )));
     }
@@ -685,7 +685,7 @@ mod tests {
     fn extension_profile_rejects_duplicate_and_trailing_values() {
         let value = [0x04, 0x01, 0x01];
         let ski = X509Extension::new(
-            oid!(2.5.29.14),
+            oid!(2.5.29 .14),
             false,
             &value,
             ParsedExtension::SubjectKeyIdentifier(KeyIdentifier(&[1])),
@@ -693,7 +693,7 @@ mod tests {
         assert!(extensions(std::slice::from_ref(&ski)).is_ok());
         assert_eq!(extensions(&[ski.clone(), ski]), Err("duplicate extension"));
         let malformed = X509Extension::new(
-            oid!(2.5.29.14),
+            oid!(2.5.29 .14),
             false,
             &[0x04, 0x01, 0x01, 0x00],
             ParsedExtension::SubjectKeyIdentifier(KeyIdentifier(&[1])),
