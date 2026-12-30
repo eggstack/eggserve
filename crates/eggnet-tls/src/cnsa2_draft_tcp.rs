@@ -257,7 +257,9 @@ mod tests {
             CipherSuite::TLS13_AES_256_GCM_SHA384
         );
         assert_eq!(
-            provider.signature_verification_algorithms.supported_schemes(),
+            provider
+                .signature_verification_algorithms
+                .supported_schemes(),
             [SignatureScheme::ML_DSA_87]
         );
         assert_eq!(provider.signature_verification_algorithms.all.len(), 1);
