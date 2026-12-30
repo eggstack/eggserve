@@ -489,7 +489,11 @@ mod tests {
                 "localhost",
             );
             assert!(server.is_ok() && client.is_ok(), "{server:?} {client:?}");
-            for crls in ["good.crl.pem", "chain-badsig.crls.pem", "chain-revoked.crls.pem"] {
+            for crls in [
+                "good.crl.pem",
+                "chain-badsig.crls.pem",
+                "chain-revoked.crls.pem",
+            ] {
                 assert_negative(
                     crls,
                     Arc::clone(&conf),
@@ -524,7 +528,12 @@ mod tests {
                     "{crl}"
                 );
             }
-            for crl in ["revoked.crl.pem", "expired.crl.pem", "other.crl.pem", "future.crl.pem"] {
+            for crl in [
+                "revoked.crl.pem",
+                "expired.crl.pem",
+                "other.crl.pem",
+                "future.crl.pem",
+            ] {
                 assert_negative(
                     crl,
                     pkix_server(false),

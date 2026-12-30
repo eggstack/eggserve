@@ -31,6 +31,7 @@ jobs:
           cargo test --locked -p eggnet-tls --lib --no-default-features
           cargo test --locked -p eggnet-tls --lib --features pqc
           cargo test --locked -p eggnet-tls --features pqc --test cnsa2_tcp --no-run
+          cargo test --locked -p eggnet-tls --lib --features cnsa2-pkix
           cargo test --locked -p eggnet-tls --features cnsa2-pkix --test cnsa2_tcp --no-run
 
   private-tcp:
@@ -205,8 +206,10 @@ jobs:
             cargo tree --locked -p eggnet-tls --no-default-features -e normal --prefix none > "$lab/lean-tree"
             cargo tree --locked -p eggnet-tls --features pqc -e normal --prefix none > "$lab/hybrid-tree"
             cargo tree --locked -p eggnet-tls --features cnsa2-pkix -e normal --prefix none > "$lab/pkix-tree"
-            ! grep -q '^x509-parser ' "$lab/lean-tree"
-            ! grep -q '^x509-parser ' "$lab/hybrid-tree"
+            if grep -q '^x509-parser ' "$lab/lean-tree" "$lab/hybrid-tree"; then
+              echo 'Unexpected parser in lean or hybrid production graph' >&2
+              exit 1
+            fi
             grep '^x509-parser v0.18.1' "$lab/pkix-tree"
             cargo clippy --locked -p eggnet-tls --features cnsa2-pkix --all-targets -- -D warnings
             cargo package --locked -p eggnet-tls --features cnsa2-pkix

@@ -14,6 +14,7 @@ use std::collections::HashSet;
 use std::sync::Arc;
 use x509_parser::asn1_rs::Any;
 use x509_parser::certificate::X509Certificate;
+use x509_parser::der_parser::oid;
 use x509_parser::error::X509Error;
 use x509_parser::extensions::{
     AuthorityKeyIdentifier, BasicConstraints, CRLDistributionPoints, DistributionPointName,
@@ -23,7 +24,6 @@ use x509_parser::prelude::{parse_x509_certificate, parse_x509_crl, FromDer};
 use x509_parser::time::ASN1Time;
 use x509_parser::x509::AlgorithmIdentifier;
 
-const ML_DSA_87: &str = "2.16.840.1.101.3.4.3.19";
 const ML_DSA_87_PUBLIC_BYTES: usize = 2592;
 const ML_DSA_87_SIGNATURE_BYTES: usize = 4627;
 const MAX_EXTENSIONS: usize = 64;
@@ -39,7 +39,7 @@ enum Purpose {
 type ProfileResult<T> = Result<T, &'static str>;
 
 fn is_mldsa87(algorithm: &AlgorithmIdentifier<'_>) -> bool {
-    algorithm.algorithm.to_id_string() == ML_DSA_87 && algorithm.parameters.is_none()
+    algorithm.algorithm == oid!(2.16.840.1.101.3.4.3.19) && algorithm.parameters.is_none()
 }
 
 fn exact_extension<'a, T: FromDer<'a, X509Error>>(value: &'a [u8]) -> ProfileResult<()> {
@@ -155,11 +155,11 @@ fn check_cert<'a>(
                     .is_some_and(|key| !key.0.is_empty());
             }
             ParsedExtension::CRLDistributionPoints(points) => {
-                has_cdp = points.iter().any(|point| {
+                has_cdp = !points.is_empty() && points.iter().all(|point| {
                     point.crl_issuer.is_none()
                         && point.reasons.is_none()
                         && matches!(&point.distribution_point, Some(DistributionPointName::FullName(names))
-                            if names.iter().any(|name| matches!(name, GeneralName::URI(uri) if !uri.is_empty())))
+                            if !names.is_empty() && names.iter().all(|name| matches!(name, GeneralName::URI(uri) if !uri.is_empty())))
                 });
             }
             ParsedExtension::KeyUsage(_) if extension.value.len() > 4 => {
@@ -656,5 +656,48 @@ impl Cnsa2PkixTcpServerConfig {
     #[must_use]
     pub fn server_config(&self) -> &Arc<ServerConfig> {
         &self.0
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn algorithm_identifier_requires_exact_oid_and_absent_parameters() {
+        let (rest, null) = Any::from_der(&[0x05, 0x00]).unwrap();
+        assert!(rest.is_empty());
+        assert!(is_mldsa87(&AlgorithmIdentifier::new(
+            oid!(2.16.840.1.101.3.4.3.19),
+            None,
+        )));
+        assert!(!is_mldsa87(&AlgorithmIdentifier::new(
+            oid!(2.16.840.1.101.3.4.3.19),
+            Some(null),
+        )));
+        assert!(!is_mldsa87(&AlgorithmIdentifier::new(
+            oid!(2.16.840.1.101.3.4.3.18),
+            None,
+        )));
+    }
+
+    #[test]
+    fn extension_profile_rejects_duplicate_and_trailing_values() {
+        let value = [0x04, 0x01, 0x01];
+        let ski = X509Extension::new(
+            oid!(2.5.29.14),
+            false,
+            &value,
+            ParsedExtension::SubjectKeyIdentifier(KeyIdentifier(&[1])),
+        );
+        assert!(extensions(std::slice::from_ref(&ski)).is_ok());
+        assert_eq!(extensions(&[ski.clone(), ski]), Err("duplicate extension"));
+        let malformed = X509Extension::new(
+            oid!(2.5.29.14),
+            false,
+            &[0x04, 0x01, 0x01, 0x00],
+            ParsedExtension::SubjectKeyIdentifier(KeyIdentifier(&[1])),
+        );
+        assert_eq!(extensions(&[malformed]), Err("trailing extension bytes"));
     }
 }
