@@ -65,12 +65,22 @@ fn extensions(extensions: &[X509Extension<'_>]) -> ProfileResult<()> {
             return Err("trailing extension bytes");
         }
         match extension.parsed_extension() {
-            ParsedExtension::SubjectKeyIdentifier(_) => exact_extension::<KeyIdentifier<'_>>(extension.value)?,
-            ParsedExtension::AuthorityKeyIdentifier(_) => exact_extension::<AuthorityKeyIdentifier<'_>>(extension.value)?,
-            ParsedExtension::BasicConstraints(_) => exact_extension::<BasicConstraints>(extension.value)?,
+            ParsedExtension::SubjectKeyIdentifier(_) => {
+                exact_extension::<KeyIdentifier<'_>>(extension.value)?
+            }
+            ParsedExtension::AuthorityKeyIdentifier(_) => {
+                exact_extension::<AuthorityKeyIdentifier<'_>>(extension.value)?
+            }
+            ParsedExtension::BasicConstraints(_) => {
+                exact_extension::<BasicConstraints>(extension.value)?
+            }
             ParsedExtension::KeyUsage(_) => exact_extension::<KeyUsage>(extension.value)?,
-            ParsedExtension::ExtendedKeyUsage(_) => exact_extension::<ExtendedKeyUsage<'_>>(extension.value)?,
-            ParsedExtension::CRLDistributionPoints(_) => exact_extension::<CRLDistributionPoints<'_>>(extension.value)?,
+            ParsedExtension::ExtendedKeyUsage(_) => {
+                exact_extension::<ExtendedKeyUsage<'_>>(extension.value)?
+            }
+            ParsedExtension::CRLDistributionPoints(_) => {
+                exact_extension::<CRLDistributionPoints<'_>>(extension.value)?
+            }
             ParsedExtension::ParseError { .. } | ParsedExtension::Unparsed => {
                 return Err("malformed extension");
             }

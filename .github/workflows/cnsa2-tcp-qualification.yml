@@ -130,10 +130,24 @@ jobs:
           openssl x509 -in ca.pem -badsig -out badsig-root.pem
           openssl req -new -x509 -key ca.key -subj /CN=Private-MLDSA87-CA -days 2 -set_serial 30 -out ku-root.pem -addext 'subjectKeyIdentifier=hash' -addext 'basicConstraints=critical,CA:TRUE' -addext 'keyUsage=keyCertSign,cRLSign'
           openssl req -new -x509 -key ca.key -subj /CN=Private-MLDSA87-CA -days 2 -set_serial 31 -out pathlen-root.pem -addext 'subjectKeyIdentifier=hash' -addext 'basicConstraints=critical,CA:TRUE,pathlen:1' -addext 'keyUsage=critical,keyCertSign,cRLSign'
-          touch index.txt other-index.txt classical-index.txt
+          openssl genpkey -algorithm ML-DSA-87 -out intermediate.key
+          openssl req -new -key intermediate.key -subj /CN=Intermediate-MLDSA87 -out intermediate.csr
+          cat > intermediate.ext <<'EOF'
+          basicConstraints=critical,CA:TRUE,pathlen:0
+          keyUsage=critical,keyCertSign,cRLSign
+          subjectKeyIdentifier=hash
+          authorityKeyIdentifier=keyid
+          crlDistributionPoints=URI:http://127.0.0.1:1/ca.crl
+          EOF
+          openssl x509 -req -in intermediate.csr -CA ca.pem -CAkey ca.key -set_serial 40 -days 1 -extfile intermediate.ext -out intermediate.pem
+          sed 's|/ca.crl|/intermediate.crl|' server.ext > server-intermediate.ext
+          openssl x509 -req -in server.csr -CA intermediate.pem -CAkey intermediate.key -set_serial 41 -days 1 -extfile server-intermediate.ext -out server-intermediate.pem
+          cat server-intermediate.pem intermediate.pem > server-chain.pem
+          touch index.txt other-index.txt classical-index.txt intermediate-index.txt
           printf '01\n' > crlnumber
           printf '01\n' > other-crlnumber
           printf '01\n' > classical-crlnumber
+          printf '01\n' > intermediate-crlnumber
           cat > ca.cnf <<'EOF'
           [ca]
           default_ca=local
@@ -153,13 +167,23 @@ jobs:
           EOF
           sed -e 's/database=index.txt/database=other-index.txt/' -e 's/certificate=ca.pem/certificate=other.pem/' -e 's/private_key=ca.key/private_key=other.key/' -e 's/crlnumber=crlnumber/crlnumber=other-crlnumber/' ca.cnf > other.cnf
           sed -e 's/database=index.txt/database=classical-index.txt/' -e 's/certificate=ca.pem/certificate=classical-ca.pem/' -e 's/private_key=ca.key/private_key=rsa.key/' -e 's/crlnumber=crlnumber/crlnumber=classical-crlnumber/' -e 's/default_md=default/default_md=sha384/' ca.cnf > classical.cnf
+          sed -e 's/database=index.txt/database=intermediate-index.txt/' -e 's/certificate=ca.pem/certificate=intermediate.pem/' -e 's/private_key=ca.key/private_key=intermediate.key/' -e 's/crlnumber=crlnumber/crlnumber=intermediate-crlnumber/' ca.cnf > intermediate.cnf
+          openssl ca -batch -gencrl -config intermediate.cnf -out intermediate.crl.pem
+          openssl crl -in intermediate.crl.pem -badsig -out intermediate-badsig.crl.pem
           openssl ca -batch -gencrl -config ca.cnf -out good.crl.pem
+          cat good.crl.pem intermediate.crl.pem > chain-good.crls.pem
+          cat good.crl.pem intermediate-badsig.crl.pem > chain-badsig.crls.pem
           openssl crl -in good.crl.pem -badsig -out badsig.crl.pem
           openssl ca -batch -gencrl -config other.cnf -out other.crl.pem
           openssl ca -batch -gencrl -config classical.cnf -out classical.crl.pem
           openssl ca -batch -gencrl -config ca.cnf -crl_lastupdate 20200101000000Z -crl_nextupdate 20200102000000Z -out expired.crl.pem
           openssl ca -batch -revoke server.pem -config ca.cnf
           openssl ca -batch -gencrl -config ca.cnf -out revoked.crl.pem
+          openssl ca -batch -revoke intermediate.pem -config ca.cnf
+          openssl ca -batch -gencrl -config ca.cnf -out revoked-intermediate.crl.pem
+          cat revoked-intermediate.crl.pem intermediate.crl.pem > chain-revoked.crls.pem
+          openssl ca -batch -gencrl -config ca.cnf -crl_lastupdate 20990101000000Z -crl_nextupdate 20990102000000Z -out future.crl.pem
+          openssl verify -CAfile ca.pem -untrusted intermediate.pem -purpose sslserver -verify_hostname localhost -CRLfile chain-good.crls.pem -crl_check_all server-intermediate.pem
           openssl verify -CAfile ca.pem -purpose sslserver -verify_hostname localhost -CRLfile good.crl.pem -crl_check_all server.pem
           openssl verify -CAfile ca.pem -purpose sslclient -CRLfile good.crl.pem -crl_check_all client.pem
           openssl crl -in good.crl.pem -noout -verify -CAfile ca.pem
@@ -178,6 +202,12 @@ jobs:
           if [ "$PROFILE" = workspace-msrv ]; then
             cd "$repo"
             cargo test --locked -p eggnet-tls --features cnsa2-pkix --test cnsa2_tcp -- --ignored --nocapture --test-threads=1
+            cargo tree --locked -p eggnet-tls --no-default-features -e normal --prefix none > "$lab/lean-tree"
+            cargo tree --locked -p eggnet-tls --features pqc -e normal --prefix none > "$lab/hybrid-tree"
+            cargo tree --locked -p eggnet-tls --features cnsa2-pkix -e normal --prefix none > "$lab/pkix-tree"
+            ! grep -q '^x509-parser ' "$lab/lean-tree"
+            ! grep -q '^x509-parser ' "$lab/hybrid-tree"
+            grep '^x509-parser v0.18.1' "$lab/pkix-tree"
             cargo clippy --locked -p eggnet-tls --features cnsa2-pkix --all-targets -- -D warnings
             cargo package --locked -p eggnet-tls --features cnsa2-pkix
           else

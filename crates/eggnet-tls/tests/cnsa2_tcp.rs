@@ -477,6 +477,30 @@ mod tests {
 
         #[test]
         #[ignore = "requires disposable ML-DSA-87 certificate and CRL fixtures"]
+        fn restricted_profile_intermediate_path_and_revocation() {
+            let id = pkix_id("server-chain.pem", "server.key");
+            let conf = Cnsa2PkixTcpServerConfig::new(&id, None, Vec::new())
+                .unwrap()
+                .server_config()
+                .clone();
+            let (server, client) = exchange(
+                Arc::clone(&conf),
+                pkix_client("ca.pem", "chain-good.crls.pem", false),
+                "localhost",
+            );
+            assert!(server.is_ok() && client.is_ok(), "{server:?} {client:?}");
+            for crls in ["good.crl.pem", "chain-badsig.crls.pem", "chain-revoked.crls.pem"] {
+                assert_negative(
+                    crls,
+                    Arc::clone(&conf),
+                    pkix_client("ca.pem", crls, false),
+                    "localhost",
+                );
+            }
+        }
+
+        #[test]
+        #[ignore = "requires disposable ML-DSA-87 certificate and CRL fixtures"]
         fn restricted_profile_trust_and_revocation_are_fail_closed() {
             for root in [
                 "badsig-root.pem",
@@ -500,7 +524,7 @@ mod tests {
                     "{crl}"
                 );
             }
-            for crl in ["revoked.crl.pem", "expired.crl.pem", "other.crl.pem"] {
+            for crl in ["revoked.crl.pem", "expired.crl.pem", "other.crl.pem", "future.crl.pem"] {
                 assert_negative(
                     crl,
                     pkix_server(false),

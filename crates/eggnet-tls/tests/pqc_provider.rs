@@ -185,7 +185,10 @@ async fn require_hybrid_rejects_classical_and_repeats_full_tls13_handshakes() {
     );
     let (c, s) = raw_handshake(classical_client, server).await;
     assert!(c.is_err(), "classical-only handshake must be rejected");
-    let server_error = s.err().expect("strict server rejected classical groups");
+    let server_error = match s {
+        Err(error) => error,
+        Ok(_) => panic!("strict server accepted classical groups"),
+    };
     assert!(
         matches!(
             server_error
