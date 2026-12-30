@@ -341,6 +341,7 @@ dependencies = [
  "rustls-pki-types",
  "tokio",
  "tokio-rustls",
+ "x509-parser",
 ]
 
 [[package]]

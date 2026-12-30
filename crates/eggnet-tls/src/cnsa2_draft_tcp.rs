@@ -4,6 +4,10 @@
 //! complete CNSA PKIX profile validator, FIPS validation, or certification.
 //! It does not change the legacy or hybrid profiles, and is not a QUIC API.
 
+/// Restricted, no-policy PKIX draft subset with mandatory profile inspection.
+#[cfg(feature = "cnsa2-pkix")]
+pub mod pkix;
+
 use std::sync::Arc;
 
 use rustls::crypto::aws_lc_rs::{self, cipher_suite, kx_group};

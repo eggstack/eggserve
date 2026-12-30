@@ -12,8 +12,9 @@ Hyper/Tokio transport and depends on primitives, never on static serving or
 the compatibility and composition umbrella. `eggserve-static` owns filesystem-specific
 behavior and depends on primitives plus server. `eggserve-core` is the
 compatibility and composition umbrella. `eggnet-tls` owns neutral
-rustls identity/trust/client-auth/reload policy and depends only on rustls and
-rustls-pki-types at runtime. `eggserve-h3` owns the direct Quinn/H3/H3-Quinn
+rustls identity/trust/client-auth/reload policy and depends on rustls and
+rustls-pki-types at runtime; the explicit experimental `cnsa2-pkix` feature
+additionally enables parser-only `x509-parser`. `eggserve-h3` owns the direct Quinn/H3/H3-Quinn
 production dependency set and is optional from the core facade. See
 [`architecture/crate-topology.md`](../architecture/crate-topology.md).
 
@@ -124,7 +125,11 @@ The following dependency categories are approved for initial development:
   is likewise target-gated; platform-only dependencies do not enter the
   default Unix graph.
 - `eggnet-tls` is an independently reusable workspace crate. Its production
-  graph contains only `rustls` and `rustls-pki-types`; Tokio, tokio-rustls,
+  default and hybrid graph contains only `rustls` and `rustls-pki-types`;
+  the experimental `cnsa2-pkix` feature adds parser-only `x509-parser 0.18.1`
+  already resolved in the dev closure to inspect certificate and CRL fields.
+  No parser verification features are selected; Rustls/WebPKI/AWS-LC remain
+  the cryptographic and trust authority. Tokio, tokio-rustls,
   HTTP, QUIC, proxy, tracing, filesystem watching, and application policy stay
   in consuming projects.
 - H3 dependencies are optional and feature-gated behind `http3` (which also

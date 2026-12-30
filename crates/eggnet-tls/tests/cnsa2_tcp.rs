@@ -335,4 +335,113 @@ mod tests {
         let s = server("server.pem", "server.key", true);
         assert_negative("missing mTLS identity", s, good_client(), "localhost");
     }
+
+    #[cfg(feature = "cnsa2-pkix")]
+    mod pkix_tests {
+        use super::*;
+        use eggnet_tls::cnsa2_draft_tcp::pkix::{
+            Cnsa2PkixIdentity, Cnsa2PkixTcpClientConfig, Cnsa2PkixTcpServerConfig, Cnsa2PkixTrust,
+        };
+
+        fn pkix_trust(roots: &str, crls: &str) -> Cnsa2PkixTrust {
+            Cnsa2PkixTrust::from_pem(&fixture(roots), &fixture(crls)).unwrap()
+        }
+
+        fn pkix_id(cert: &str, key: &str) -> Cnsa2PkixIdentity {
+            Cnsa2PkixIdentity::from_pem(&fixture(cert), &fixture(key)).unwrap()
+        }
+
+        fn pkix_client(roots: &str, crls: &str, mtls: bool) -> Arc<ClientConfig> {
+            let trust = pkix_trust(roots, crls);
+            let identity = mtls.then(|| pkix_id("client.pem", "client.key"));
+            Cnsa2PkixTcpClientConfig::new(&trust, identity.as_ref(), Vec::new())
+                .unwrap().client_config().clone()
+        }
+
+        fn pkix_server(mtls: bool) -> Arc<ServerConfig> {
+            let id = pkix_id("server.pem", "server.key");
+            let trust = mtls.then(|| pkix_trust("ca.pem", "good.crl.pem"));
+            Cnsa2PkixTcpServerConfig::new(&id, trust.as_ref(), Vec::new())
+                .unwrap().server_config().clone()
+        }
+
+        fn assert_profile_rejection(name: &str, server_config: Arc<ServerConfig>, client_config: Arc<ClientConfig>) {
+            let (server, client) = exchange(server_config, client_config, "localhost");
+            assert!(server.is_err() && client.is_err(), "{name}: {server:?} {client:?}");
+            assert!(
+                [tls_error(&server), tls_error(&client)].into_iter().flatten().any(|err|
+                    matches!(err, rustls::Error::InvalidCertificate(rustls::CertificateError::ApplicationVerificationFailure))),
+                "{name}: expected restricted-profile failure: {server:?} {client:?}",
+            );
+        }
+
+        #[test]
+        #[ignore = "requires disposable ML-DSA-87 certificate and CRL fixtures"]
+        fn restricted_profile_positive_tcp_and_mtls() {
+            for mtls in [false, true] {
+                let (s, c) = exchange(
+                    pkix_server(mtls),
+                    pkix_client("ca.pem", "good.crl.pem", mtls),
+                    "localhost",
+                );
+                assert!(s.is_ok() && c.is_ok(), "{s:?} {c:?}");
+            }
+        }
+
+        #[test]
+        #[ignore = "requires disposable ML-DSA-87 certificate and CRL fixtures"]
+        fn restricted_profile_config_and_peer_refuse_bad_extensions() {
+            for cert in ["ku-not-critical.pem", "ku-extra.pem", "no-eku.pem", "any-eku.pem",
+                "no-cdp.pem", "policy.pem", "critical-ca.pem", "classical-signed.pem"] {
+                assert!(Cnsa2PkixIdentity::from_pem(&fixture(cert), &fixture("server.key")).is_err(), "{cert}");
+                // The algorithm-only constructor remains available but cannot bypass
+                // restricted verification on the opposite endpoint.
+                if cert != "classical-signed.pem" {
+                    assert_profile_rejection(cert, server(cert, "server.key", false),
+                        pkix_client("ca.pem", "good.crl.pem", false));
+                }
+            }
+            assert!(Cnsa2PkixIdentity::from_pem(&fixture("server-trailing.pem"), &fixture("server.key")).is_err());
+            let id = pkix_id("client.pem", "client.key");
+            assert!(Cnsa2PkixTcpServerConfig::new(&id, None, Vec::new()).is_err());
+            let id = pkix_id("server.pem", "server.key");
+            let trust = pkix_trust("ca.pem", "good.crl.pem");
+            assert!(Cnsa2PkixTcpClientConfig::new(&trust, Some(&id), Vec::new()).is_err());
+
+            let mut extra = fixture("server.pem");
+            extra.extend(fixture("classical-ca.pem"));
+            assert!(Cnsa2PkixIdentity::from_pem(&extra, &fixture("server.key")).is_err());
+            let id = Cnsa2DraftIdentity::from_pem(&extra, &fixture("server.key")).unwrap();
+            let conf = Cnsa2DraftTcpServerConfig::new(&id, None, Vec::new())
+                .unwrap().server_config().clone();
+            assert_profile_rejection("unused classical intermediate", conf,
+                pkix_client("ca.pem", "good.crl.pem", false));
+
+            let mut wrong_client = fixture("client.pem");
+            wrong_client.extend(fixture("classical-ca.pem"));
+            let identity = Cnsa2DraftIdentity::from_pem(&wrong_client, &fixture("client.key")).unwrap();
+            let trust = super::trust("ca.pem", "good.crl.pem");
+            let conf = Cnsa2DraftTcpClientConfig::new(&trust, Some(&identity), Vec::new())
+                .unwrap().client_config().clone();
+            assert_profile_rejection("client unused classical intermediate", pkix_server(true), conf);
+        }
+
+        #[test]
+        #[ignore = "requires disposable ML-DSA-87 certificate and CRL fixtures"]
+        fn restricted_profile_trust_and_revocation_are_fail_closed() {
+            for root in ["badsig-root.pem", "ku-root.pem", "pathlen-root.pem", "classical-ca.pem", "ca-trailing.pem"] {
+                assert!(Cnsa2PkixTrust::from_pem(&fixture(root), &fixture("good.crl.pem")).is_err(), "{root}");
+            }
+            for crl in ["badsig.crl.pem", "classical.crl.pem", "good.crl-trailing.pem"] {
+                assert!(Cnsa2PkixTrust::from_pem(&fixture("ca.pem"), &fixture(crl)).is_err(), "{crl}");
+            }
+            for crl in ["revoked.crl.pem", "expired.crl.pem", "other.crl.pem"] {
+                assert_negative(crl, pkix_server(false), pkix_client("ca.pem", crl, false), "localhost");
+            }
+            assert_negative("wrong hostname", pkix_server(false),
+                pkix_client("ca.pem", "good.crl.pem", false), "wrong.localhost");
+            assert_negative("missing required client identity", pkix_server(true),
+                pkix_client("ca.pem", "good.crl.pem", false), "localhost");
+        }
+    }
 }

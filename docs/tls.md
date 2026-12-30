@@ -242,6 +242,11 @@ certification, is not configurable through the EggServe CLI or Python, and
 does not cover QUIC/H3. See the [crate guide](../crates/eggnet-tls/README.md)
 for construction and limitations.
 
+The additive, opt-in `cnsa2-pkix` TCP API adds a deliberately restricted
+no-policy certificate-profile check over the draft algorithm profile. It is not
+wired to the EggServe runtime, CLI or Python. See the [crate guide](../crates/eggnet-tls/README.md)
+for certificate, CRL, and deployment limitations.
+
 ## Handshake timeout
 
 TLS handshakes are bounded by `tls_handshake_timeout` (CLI `--header-timeout`, default 10 seconds; Rust callers also set `RuntimeConfig.tls_handshake_timeout` directly). The CLI flag sets both `header_read_timeout` and `tls_handshake_timeout`, so one documented window covers both phases. A client that opens a TCP connection but never completes the TLS handshake will hold a connection permit for at most that duration; after timeout the connection is dropped silently. The connection-permit semaphore prevents an unbounded number of pending handshakes, and the per-handshake timeout prevents a single slow client from holding a permit indefinitely. Permits recover after timeout; new handshakes succeed.

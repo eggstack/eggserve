@@ -31,6 +31,7 @@ jobs:
           cargo test --locked -p eggnet-tls --lib --no-default-features
           cargo test --locked -p eggnet-tls --lib --features pqc
           cargo test --locked -p eggnet-tls --features pqc --test cnsa2_tcp --no-run
+          cargo test --locked -p eggnet-tls --features cnsa2-pkix --test cnsa2_tcp --no-run
 
   private-tcp:
     runs-on: ubuntu-latest
@@ -58,7 +59,7 @@ jobs:
       - name: Formatting evidence
         shell: bash
         run: |
-          for file in crates/eggnet-tls/src/cnsa2_draft_tcp.rs crates/eggnet-tls/tests/cnsa2_tcp.rs; do
+          for file in crates/eggnet-tls/src/cnsa2_draft_tcp/pkix.rs crates/eggnet-tls/tests/cnsa2_tcp.rs; do
             echo "FORMATTED_BEGIN $file"
             rustfmt --edition 2021 --emit stdout "$file"
             echo "FORMATTED_END $file"
@@ -111,6 +112,23 @@ jobs:
           openssl x509 -req -in rsa.csr -CA ca.pem -CAkey ca.key -set_serial 4 -days 1 -extfile server.ext -out rsa.pem
           openssl req -new -x509 -key rsa.key -subj /CN=Classical-CA -days 2 -set_serial 5 -out classical-ca.pem -addext 'subjectKeyIdentifier=hash' -addext 'basicConstraints=critical,CA:TRUE' -addext 'keyUsage=critical,keyCertSign,cRLSign'
           openssl x509 -req -in server.csr -CA classical-ca.pem -CAkey rsa.key -set_serial 6 -days 1 -extfile server.ext -out classical-signed.pem
+          # Independently signed, single-extension negative fixtures.
+          sed 's/keyUsage=critical,digitalSignature/keyUsage=digitalSignature/' server.ext > ku-not-critical.ext
+          sed 's/keyUsage=critical,digitalSignature/keyUsage=critical,digitalSignature,keyEncipherment/' server.ext > ku-extra.ext
+          sed '/^extendedKeyUsage=/d' server.ext > no-eku.ext
+          sed 's/extendedKeyUsage=serverAuth/extendedKeyUsage=serverAuth,anyExtendedKeyUsage/' server.ext > any-eku.ext
+          sed '/^crlDistributionPoints=/d' server.ext > no-cdp.ext
+          cp server.ext policy.ext
+          printf '%s\n' 'certificatePolicies=1.2.3.4.5' >> policy.ext
+          sed 's/basicConstraints=critical,CA:FALSE/basicConstraints=critical,CA:TRUE/' server.ext > critical-ca.ext
+          serial=20
+          for variant in ku-not-critical ku-extra no-eku any-eku no-cdp policy critical-ca; do
+            openssl x509 -req -in server.csr -CA ca.pem -CAkey ca.key -set_serial "$serial" -days 1 -extfile "$variant.ext" -out "$variant.pem"
+            serial=$((serial+1))
+          done
+          openssl x509 -in ca.pem -badsig -out badsig-root.pem
+          openssl req -new -x509 -key ca.key -subj /CN=Private-MLDSA87-CA -days 2 -set_serial 30 -out ku-root.pem -addext 'subjectKeyIdentifier=hash' -addext 'basicConstraints=critical,CA:TRUE' -addext 'keyUsage=keyCertSign,cRLSign'
+          openssl req -new -x509 -key ca.key -subj /CN=Private-MLDSA87-CA -days 2 -set_serial 31 -out pathlen-root.pem -addext 'subjectKeyIdentifier=hash' -addext 'basicConstraints=critical,CA:TRUE,pathlen:1' -addext 'keyUsage=critical,keyCertSign,cRLSign'
           touch index.txt other-index.txt classical-index.txt
           printf '01\n' > crlnumber
           printf '01\n' > other-crlnumber
@@ -135,6 +153,7 @@ jobs:
           sed -e 's/database=index.txt/database=other-index.txt/' -e 's/certificate=ca.pem/certificate=other.pem/' -e 's/private_key=ca.key/private_key=other.key/' -e 's/crlnumber=crlnumber/crlnumber=other-crlnumber/' ca.cnf > other.cnf
           sed -e 's/database=index.txt/database=classical-index.txt/' -e 's/certificate=ca.pem/certificate=classical-ca.pem/' -e 's/private_key=ca.key/private_key=rsa.key/' -e 's/crlnumber=crlnumber/crlnumber=classical-crlnumber/' -e 's/default_md=default/default_md=sha384/' ca.cnf > classical.cnf
           openssl ca -batch -gencrl -config ca.cnf -out good.crl.pem
+          openssl crl -in good.crl.pem -badsig -out badsig.crl.pem
           openssl ca -batch -gencrl -config other.cnf -out other.crl.pem
           openssl ca -batch -gencrl -config classical.cnf -out classical.crl.pem
           openssl ca -batch -gencrl -config ca.cnf -crl_lastupdate 20200101000000Z -crl_nextupdate 20200102000000Z -out expired.crl.pem
@@ -143,11 +162,21 @@ jobs:
           openssl verify -CAfile ca.pem -purpose sslserver -verify_hostname localhost -CRLfile good.crl.pem -crl_check_all server.pem
           openssl verify -CAfile ca.pem -purpose sslclient -CRLfile good.crl.pem -crl_check_all client.pem
           openssl crl -in good.crl.pem -noout -verify -CAfile ca.pem
+          openssl x509 -in server.pem -outform DER -out server.der
+          openssl x509 -in ca.pem -outform DER -out ca.der
+          openssl crl -in good.crl.pem -outform DER -out good.crl.der
+          python3 - <<'PY'
+          import base64, pathlib
+          for name, label in [("server", "CERTIFICATE"), ("ca", "CERTIFICATE"), ("good.crl", "X509 CRL")]:
+              payload = pathlib.Path(name + ".der").read_bytes() + b"trailing"
+              encoded = base64.encodebytes(payload).decode()
+              pathlib.Path(name + "-trailing.pem").write_text(f"-----BEGIN {label}-----\n{encoded}-----END {label}-----\n")
+          PY
           cd ..
           export EGGNET_TLS_CNSA_FIXTURE_DIR="$lab/fixtures"
           if [ "$PROFILE" = workspace-msrv ]; then
             cd "$repo"
-            cargo test --locked -p eggnet-tls --features pqc --test cnsa2_tcp -- --ignored --nocapture --test-threads=1
+            cargo test --locked -p eggnet-tls --features cnsa2-pkix --test cnsa2_tcp -- --ignored --nocapture --test-threads=1
           else
             # A standalone local path consumer, never a release dependency.
             # Use the exact prior EggFetch registry provider versions.
@@ -161,6 +190,7 @@ jobs:
           publish = false
           [features]
           pqc = []
+          cnsa2-pkix = ["eggnet-tls/cnsa2-pkix"]
           [dependencies]
           eggnet-tls = { path = "$repo/crates/eggnet-tls", features = ["pqc"] }
           rustls = { version = "=0.23.46", default-features = false, features = ["std", "ring", "aws_lc_rs", "tls12"] }
@@ -182,5 +212,5 @@ jobs:
               print(name, version, selected[0]['checksum'])
           print('floor rehearsal lock SHA256', hashlib.sha256(blob).hexdigest())
           PY
-            cargo test --locked --features pqc --test cnsa2_tcp -- --ignored --nocapture --test-threads=1
+            cargo test --locked --features pqc,cnsa2-pkix --test cnsa2_tcp -- --ignored --nocapture --test-threads=1
           fi

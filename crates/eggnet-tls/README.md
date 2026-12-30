@@ -106,5 +106,32 @@ separately validate the full policy. Do not label this as CNSA compliant, FIPS
 validated, NSS certified or a QUIC/H3 profile. There is no SNI/reload, CLI,
 Python or higher-level runtime integration for this candidate.
 
+## Restricted TCP certificate profile (unreleased)
+
+Enable `cnsa2-pkix` to select the additional, opt-in
+`cnsa2_draft_tcp::pkix` API. It implies `pqc`, but does not change the
+algorithm-only draft API or the stock hybrid and legacy APIs.
+
+Use `Cnsa2PkixTrust::from_pem`, `Cnsa2PkixIdentity::from_pem`, and
+`Cnsa2PkixTcpClientConfig::new` / `Cnsa2PkixTcpServerConfig::new`.
+Configuration and both authenticated peer roles require bounded profile
+inspection, the same strict draft algorithms, and WebPKI path validation
+with supplied CRLs. The accepted subset requires self-signed roots, ordered
+offered chains, ML-DSA-87 identifiers with absent parameters, critical key
+usage, CA constraints, key identifiers, explicit TLS EKU, and direct URI CRL
+distribution points. Client authentication, when requested, remains mandatory.
+The parser is not a new cryptographic provider.
+
+This is a deliberately limited, no-certificate-policy subset of the December
+2026 certificate-profile draft. It rejects certificate policies and policy
+control extensions instead of silently ignoring them, and rejects CA EKU,
+indirect distribution points, and OCSP-only status for this subset. The
+configuration verifies root self-signatures and CRLs issued by a supplied root;
+WebPKI continues to verify selected paths and applicable CRLs, including
+unknown/expired/revoked status. It never fetches or publishes revocation
+information. Operators must manage ongoing CRL publication and freshness,
+issuer key identifier generation, and local credentials. This is not complete
+PKIX draft conformance, FIPS validation, NSS certification, or a QUIC profile.
+
 Security reporting: [repository SECURITY.md](https://github.com/eggstack/eggserve/blob/main/SECURITY.md).
 Licensed under MIT.
