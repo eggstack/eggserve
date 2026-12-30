@@ -95,13 +95,21 @@ Bounded inputs (`crates/eggnet-tls/src/lib.rs`):
 | Max certificates per identity chain | 8 | `MAX_IDENTITY_CHAIN` |
 | Max trust/CRL PEM input | 1 MiB | `MAX_TRUST_PEM_BYTES` |
 
+The unreleased `cnsa2_draft_tcp` module is an independent typed TCP
+client/server configuration under the existing `pqc` Cargo feature. Its
+algorithm restrictions, matching-key identities and explicit WebPKI trust/CRL
+checks do not establish complete CNSA PKIX validation. It accepts no raw
+configuration or reload handle and changes no hybrid/legacy behavior. See
+[the crate guide](../crates/eggnet-tls/README.md) for the scope and limits.
+
 ## Consumer contract
 
 EggServe re-exports the crate through `eggserve_core::tls` to preserve the
 existing 0.1 import path. `tokio-rustls` wrapping belongs to EggServe's
 accept loop and consumer transport adapters, not to this crate: the crate
-has no Tokio dependency (production dependencies are `rustls` +
-`rustls-pki-types` only per `crates/eggnet-tls/Cargo.toml`; `tokio` +
+has no Tokio dependency (default and hybrid production dependencies are `rustls` +
+`rustls-pki-types`; `cnsa2-pkix` additionally enables parser-only `x509-parser` per
+`crates/eggnet-tls/Cargo.toml`; `tokio` +
 `tokio-rustls` plus `rcgen` appear solely in `dev-dependencies` for tests). Its HTTP/3 adapter separately builds the TLS 1.3/`h3` QUIC
 configuration from `eggnet-tls::load_identity`. `TlsReloadHandle` changes the
 configuration seen by new TCP handshakes; established sessions are unchanged.

@@ -13,7 +13,7 @@ readme = "README.md"
 include = ["src/**", "tests/**", "LICENSE", "README.md"]
 
 [package.metadata.docs.rs]
-features = ["pqc"]
+features = ["pqc", "cnsa2-pkix"]
 
 [lints]
 workspace = true
@@ -23,12 +23,14 @@ default = []
 http2 = []
 # Applications opt in to the shared provider without changing legacy defaults.
 pqc = ["rustls/aws_lc_rs"]
+cnsa2-pkix = ["pqc", "dep:x509-parser"]
 
 [dependencies]
 # The rustls security floor (Plan 218, RUSTSEC-2026-0285) is declared once in
 # the root `[workspace.dependencies]` table and inherited here.
 rustls = { workspace = true, default-features = false, features = ["std", "ring"] }
 rustls-pki-types = { workspace = true, features = ["std"] }
+x509-parser = { version = "0.18.1", default-features = false, optional = true }
 
 [dev-dependencies]
 rcgen = { workspace = true }

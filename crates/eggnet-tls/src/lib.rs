@@ -20,6 +20,10 @@ use std::sync::{Arc, RwLock};
 #[cfg(feature = "pqc")]
 pub mod pqc;
 
+/// Experimental strict TCP algorithms and private trust profile from the CNSA TLS draft.
+#[cfg(feature = "pqc")]
+pub mod cnsa2_draft_tcp;
+
 use rustls::ServerConfig;
 use rustls_pki_types::pem::PemObject;
 use rustls_pki_types::{CertificateDer, CertificateRevocationListDer, PrivateKeyDer};
@@ -216,6 +220,15 @@ pub fn parse_identity_pem(
     cert_pem: &[u8],
     key_pem: &[u8],
 ) -> Result<(Vec<CertificateDer<'static>>, PrivateKeyDer<'static>), TlsError> {
+    let (certs, key) = parse_identity_pem_material(cert_pem, key_pem)?;
+    validate_key_pair_with_provider(&certs, &key, &crypto_provider())?;
+    Ok((certs, key))
+}
+
+fn parse_identity_pem_material(
+    cert_pem: &[u8],
+    key_pem: &[u8],
+) -> Result<(Vec<CertificateDer<'static>>, PrivateKeyDer<'static>), TlsError> {
     use std::io::Cursor;
     if cert_pem.len() > MAX_IDENTITY_PEM_BYTES {
         return Err(TlsError::CertReadError(format!(
@@ -249,7 +262,6 @@ pub fn parse_identity_pem(
         return Err(TlsError::MultiplePrivateKeysFound);
     }
     let key = private_key.ok_or(TlsError::NoPrivateKeyFound)?;
-    validate_key_pair(&certs, &key)?;
     Ok((certs, key))
 }
 
@@ -374,15 +386,6 @@ fn read_identity_pem_file(
         )));
     }
     Ok(buf)
-}
-
-/// Validate key/cert pairing early via the ring provider (never defer an
-/// obvious mismatch to the first hostile connection).
-fn validate_key_pair(
-    certs: &[CertificateDer<'static>],
-    key: &PrivateKeyDer<'static>,
-) -> Result<(), TlsError> {
-    validate_key_pair_with_provider(certs, key, &crypto_provider())
 }
 
 fn validate_key_pair_with_provider(
