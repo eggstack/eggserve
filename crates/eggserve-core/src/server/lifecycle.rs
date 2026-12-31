@@ -234,9 +234,7 @@ impl Lifecycle {
             Ordering::Acquire,
         );
         match prev {
-            Ok(_) => {
-                Ok(())
-            }
+            Ok(_) => Ok(()),
             Err(actual) => {
                 let state = LifecycleState::from_u8(actual);
                 if state.is_terminal() {

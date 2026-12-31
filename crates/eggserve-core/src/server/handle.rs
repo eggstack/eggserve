@@ -747,7 +747,7 @@ mod tests {
     #[tokio::test]
     async fn passive_completion_keeps_real_listener_and_graceful_drain_alive() {
         use crate::primitives::canonical::{Response, ResponseBody, StatusCode};
-        use crate::server::{service_fn, Request, Server};
+        use crate::server::{service_fn, Request, RuntimeConfig, Server};
         use tokio::io::{AsyncReadExt, AsyncWriteExt};
         use tokio::sync::Notify;
 
@@ -770,6 +770,7 @@ mod tests {
             }
         });
         let mut handle = Server::builder()
+            .runtime(RuntimeConfig::default())
             .bind("127.0.0.1:0".parse().unwrap())
             .build()
             .unwrap()
