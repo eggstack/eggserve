@@ -47,7 +47,8 @@ const H2_ALPN_CONFLICT: &str = "TLS ALPN advertises h2 but this build has no htt
 /// - Query the listening address (via [`ServerHandle::local_addr`]; prefer
 ///   [`ServerHandle::tcp_local_addr`]/[`ServerHandle::endpoints`] for
 ///   Unix-only servers where `local_addr()` panics)
-/// - Wait for completion (via [`ServerHandle::wait`])
+/// - Request shutdown and wait (via [`ServerHandle::wait`]) or observe completion
+///   without requesting shutdown (via [`ServerHandle::wait_passive`])
 ///
 /// Dropping the handle triggers graceful shutdown — the server stops
 /// accepting new connections and drains in-flight requests.
@@ -327,20 +328,8 @@ impl ServerHandle {
         deadline: Duration,
     ) -> Result<ShutdownResult, ServerError> {
         self.shutdown();
-        match tokio::time::timeout(deadline, self.wait_internal()).await {
-            Ok(()) => {
-                // Terminal state reached — await the join handle.
-                if let Some(join) = self.join.take() {
-                    match join.await {
-                        Ok(result) => Ok(result),
-                        Err(e) => Err(ServerError::Accept(std::io::Error::other(format!(
-                            "server task panicked: {e}"
-                        )))),
-                    }
-                } else {
-                    Ok(ShutdownResult::Clean)
-                }
-            }
+        match tokio::time::timeout(deadline, self.wait_passive()).await {
+            Ok(result) => result,
             Err(_deadline_exceeded) => {
                 if let Some(join) = self.join.take() {
                     join.abort();
@@ -358,37 +347,54 @@ impl ServerHandle {
     /// graceful shutdown first, then waits for all connections to drain.
     /// Returns the [`ShutdownResult`] indicating how the shutdown completed.
     pub async fn wait(mut self) -> Result<ShutdownResult, ServerError> {
-        // Trigger shutdown if still running.
-        let state = self.lifecycle.state();
-        if !state.is_terminal() {
+        if !self.lifecycle.state().is_terminal() {
             self.shutdown();
         }
-
-        // Wait for terminal state.
-        self.wait_internal().await;
-
-        // Await the join handle.
-        if let Some(join) = self.join.take() {
-            match join.await {
-                Ok(result) => Ok(result),
-                Err(e) => Err(ServerError::Accept(std::io::Error::other(format!(
-                    "server task panicked: {e}"
-                )))),
-            }
-        } else {
-            Ok(ShutdownResult::Clean)
-        }
+        self.wait_passive().await
     }
 
-    /// Internal wait implementation.
-    async fn wait_internal(&self) {
-        // Subscribe to terminal state.
-        let mut terminal_rx = self.lifecycle.subscribe_terminal();
-        let state = self.lifecycle.state();
-        if state.is_terminal() {
-            return;
+    /// Observe completion without requesting shutdown.
+    ///
+    /// Waits for the actual server owner task, including unexpected task
+    /// cancellation or panic, rather than waiting for a lifecycle transition.
+    /// An abnormal task exit returns an accept error and marks a nonterminal
+    /// lifecycle failed. This does not change the behavior of [`Self::wait`],
+    /// which actively requests shutdown.
+    ///
+    /// The mutable borrow permits exactly one waiter. Cancelling this future
+    /// (for example by selecting an external stop signal) leaves the join
+    /// handle owned by the caller, without stopping the server. The caller
+    /// may then request shutdown and wait again. Once a result is returned,
+    /// completion has been consumed; further waits return a configuration
+    /// error rather than inventing a successful shutdown result.
+    ///
+    /// Dropping the server handle itself still requests graceful shutdown.
+    ///
+    /// ```no_run
+    /// # use eggserve_core::server::{ServerHandle, ShutdownResult, ServerError};
+    /// # async fn supervise(mut handle: ServerHandle) -> Result<ShutdownResult, ServerError> {
+    /// tokio::select! {
+    ///     result = handle.wait_passive() => result,
+    ///     _ = tokio::signal::ctrl_c() => handle.wait().await,
+    /// }
+    /// # }
+    /// ```
+    pub async fn wait_passive(&mut self) -> Result<ShutdownResult, ServerError> {
+        let join = self
+            .join
+            .as_mut()
+            .ok_or_else(|| ServerError::Config("server completion already consumed".into()))?;
+        let result = join.await;
+        let _ = self.join.take();
+        match result {
+            Ok(result) => Ok(result),
+            Err(error) => {
+                let _ = self.lifecycle.mark_failed();
+                Err(ServerError::Accept(std::io::Error::other(format!(
+                    "server task failed: {error}"
+                ))))
+            }
         }
-        let _ = terminal_rx.recv().await;
     }
 }
 
@@ -673,5 +679,146 @@ mod tests {
         // Re-use requires a new handle (ready takes &self, but we can call again).
         let r2 = tokio::time::timeout(Duration::from_millis(50), handle.ready()).await;
         assert!(r2.is_ok() && r2.unwrap().is_ok());
+    }
+
+    fn running_owner(join: tokio::task::JoinHandle<ShutdownResult>) -> ServerHandle {
+        let lifecycle = Arc::new(Lifecycle::new());
+        lifecycle.start().unwrap();
+        lifecycle.mark_running().unwrap();
+        let (tx, _) = broadcast::channel(1);
+        ServerHandle::new(
+            "127.0.0.1:0".parse().unwrap(),
+            tx,
+            join,
+            lifecycle,
+            crate::ops::OpsContext::default(),
+        )
+    }
+
+    #[tokio::test]
+    async fn passive_completion_reports_owner_panic_without_terminal_notification() {
+        let join = tokio::spawn(async { panic!("synthetic owner task panic") });
+        let mut handle = running_owner(join);
+        let result = tokio::time::timeout(Duration::from_secs(5), handle.wait_passive())
+            .await
+            .expect("owner panic must not hang");
+        assert!(matches!(result, Err(ServerError::Accept(_))));
+        assert_eq!(handle.state(), crate::server::LifecycleState::Failed);
+        assert!(matches!(
+            handle.wait_passive().await,
+            Err(ServerError::Config(_))
+        ));
+    }
+
+    #[tokio::test]
+    async fn passive_completion_reports_owner_cancellation() {
+        let join = tokio::spawn(std::future::pending());
+        join.abort();
+        let mut handle = running_owner(join);
+        let result = tokio::time::timeout(Duration::from_secs(5), handle.wait_passive())
+            .await
+            .expect("cancelled owner must not hang");
+        assert!(matches!(result, Err(ServerError::Accept(_))));
+        assert_eq!(handle.state(), crate::server::LifecycleState::Failed);
+    }
+
+    #[tokio::test]
+    async fn active_wait_also_reports_owner_failure() {
+        let join = tokio::spawn(async { panic!("synthetic owner task panic") });
+        let handle = running_owner(join);
+        let result = tokio::time::timeout(Duration::from_secs(5), handle.wait())
+            .await
+            .expect("active wait must not hang");
+        assert!(matches!(result, Err(ServerError::Accept(_))));
+    }
+
+    #[tokio::test]
+    async fn force_shutdown_aborts_owner_at_deadline() {
+        let handle = running_owner(tokio::spawn(std::future::pending()));
+        let result = tokio::time::timeout(
+            Duration::from_secs(5),
+            handle.force_shutdown(Duration::from_millis(20)),
+        )
+        .await
+        .expect("forced shutdown must not hang")
+        .unwrap();
+        assert!(matches!(result, ShutdownResult::Forced));
+    }
+
+    #[tokio::test]
+    async fn passive_completion_keeps_real_listener_and_graceful_drain_alive() {
+        use crate::primitives::canonical::{Response, ResponseBody, StatusCode};
+        use crate::server::{service_fn, Request, RuntimeConfig, Server};
+        use tokio::io::{AsyncReadExt, AsyncWriteExt};
+        use tokio::sync::Notify;
+
+        let entered = Arc::new(Notify::new());
+        let release = Arc::new(Notify::new());
+        let service = service_fn({
+            let entered = entered.clone();
+            let release = release.clone();
+            move |_req: Request| {
+                let entered = entered.clone();
+                let release = release.clone();
+                async move {
+                    entered.notify_one();
+                    release.notified().await;
+                    Ok(Response::builder()
+                        .status(StatusCode::OK)
+                        .body(ResponseBody::Bytes(b"drained".to_vec()))
+                        .unwrap())
+                }
+            }
+        });
+        let mut handle = Server::builder()
+            .runtime(RuntimeConfig::default())
+            .bind("127.0.0.1:0".parse().unwrap())
+            .build()
+            .unwrap()
+            .start_with_service(service)
+            .await
+            .unwrap();
+        handle.ready().await.unwrap();
+        assert!(
+            tokio::time::timeout(Duration::from_millis(20), handle.wait_passive())
+                .await
+                .is_err()
+        );
+        assert_eq!(handle.state(), crate::server::LifecycleState::Running);
+        let addr = handle.local_addr();
+        let client = tokio::spawn(async move {
+            let mut stream = tokio::net::TcpStream::connect(addr).await.unwrap();
+            stream
+                .write_all(b"GET / HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n")
+                .await
+                .unwrap();
+            let mut response = Vec::new();
+            stream.read_to_end(&mut response).await.unwrap();
+            response
+        });
+        tokio::time::timeout(Duration::from_secs(5), entered.notified())
+            .await
+            .expect("request must enter service");
+        handle.shutdown();
+        assert_eq!(handle.state(), crate::server::LifecycleState::Draining);
+        assert!(
+            tokio::time::timeout(Duration::from_millis(20), handle.wait_passive())
+                .await
+                .is_err()
+        );
+        release.notify_one();
+        let response = tokio::time::timeout(Duration::from_secs(5), client)
+            .await
+            .unwrap()
+            .unwrap();
+        assert!(response.starts_with(b"HTTP/1.1 200"));
+        assert!(response.ends_with(b"drained"));
+        let result = tokio::time::timeout(Duration::from_secs(5), handle.wait_passive())
+            .await
+            .unwrap()
+            .unwrap();
+        assert!(matches!(result, ShutdownResult::Clean));
+        assert_eq!(handle.state(), crate::server::LifecycleState::Stopped);
+        assert!(tokio::net::TcpStream::connect(addr).await.is_err());
     }
 }

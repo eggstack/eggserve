@@ -30,7 +30,7 @@
 
 use std::sync::atomic::{AtomicU8, Ordering};
 
-use tokio::sync::{broadcast, watch};
+use tokio::sync::watch;
 
 /// Server lifecycle states.
 ///
@@ -92,8 +92,6 @@ impl std::fmt::Display for LifecycleState {
 pub(crate) struct Lifecycle {
     state: AtomicU8,
     ready_tx: watch::Sender<bool>,
-    /// Notified when a terminal state (Stopped/Failed) is reached.
-    terminal_tx: broadcast::Sender<()>,
 }
 
 impl Default for Lifecycle {
@@ -106,11 +104,9 @@ impl Lifecycle {
     /// Create a new lifecycle in the `Created` state.
     pub(crate) fn new() -> Self {
         let (ready_tx, _) = watch::channel(false);
-        let (terminal_tx, _) = broadcast::channel(1);
         Self {
             state: AtomicU8::new(LifecycleState::Created as u8),
             ready_tx,
-            terminal_tx,
         }
     }
 
@@ -219,7 +215,6 @@ impl Lifecycle {
                         .is_ok()
                     {
                         let _ = self.ready_tx.send(true);
-                        let _ = self.terminal_tx.send(());
                         return Ok(());
                     }
                 }
@@ -239,10 +234,7 @@ impl Lifecycle {
             Ordering::Acquire,
         );
         match prev {
-            Ok(_) => {
-                let _ = self.terminal_tx.send(());
-                Ok(())
-            }
+            Ok(_) => Ok(()),
             Err(actual) => {
                 let state = LifecycleState::from_u8(actual);
                 if state.is_terminal() {
@@ -258,8 +250,7 @@ impl Lifecycle {
 
     /// Transition to `Failed` from any non-terminal state.
     ///
-    /// Signals both the terminal and ready channels so that any waiters
-    /// (including [`Self::wait_ready`]) are unblocked.
+    /// Signals the ready channel so [`Self::wait_ready`] is unblocked.
     pub(crate) fn mark_failed(&self) -> Result<(), crate::server::errors::ServerError> {
         loop {
             let current = self.state.load(Ordering::Acquire);
@@ -280,10 +271,8 @@ impl Lifecycle {
                 break;
             }
         }
-        // Signal both channels: terminal for shutdown waiters, ready for
-        // readiness waiters (they will re-check state and see Failed).
+        // Wake readiness waiters so they can re-check Failed.
         let _ = self.ready_tx.send(true);
-        let _ = self.terminal_tx.send(());
         Ok(())
     }
 
@@ -295,11 +284,6 @@ impl Lifecycle {
             return;
         }
         let _ = rx.changed().await;
-    }
-
-    /// Subscribe to terminal state notifications.
-    pub(crate) fn subscribe_terminal(&self) -> broadcast::Receiver<()> {
-        self.terminal_tx.subscribe()
     }
 
     /// Check if the state matches the expected state.

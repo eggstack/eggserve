@@ -9,7 +9,7 @@ Canonical direction remains in:
 - `plans/002-long-term-roadmap.md`
 - `plans/003-planning-process.md`
 
-New milestone numbers continue from `350`. Milestone 338 (2026-12-08) is the advisory remediation and patch-line release-readiness pass; it is closed, its named condition discharged by Plan 342. Milestone 342 (2026-12-09) is the first milestone to own an actual release, and it **published** the `0.5.2` patch line: seven crates on crates.io, the `eggserve 0.5.2` wheel on PyPI with 13 files on 10 platform tags, and the annotated tag `v0.5.2` at the release baseline `9053f4b`. Its readiness review produced eleven findings (F1–F11) and the publication two more (F12, F13); F1–F3, F9, and F10 are discharged, and the remaining items are
+New milestone numbers continue from `353` (350–351 reserved by the strict TLS candidates). Milestone 338 (2026-12-08) is the advisory remediation and patch-line release-readiness pass; it is closed, its named condition discharged by Plan 342. Milestone 342 (2026-12-09) is the first milestone to own an actual release, and it **published** the `0.5.2` patch line: seven crates on crates.io, the `eggserve 0.5.2` wheel on PyPI with 13 files on 10 platform tags, and the annotated tag `v0.5.2` at the release baseline `9053f4b`. Its readiness review produced eleven findings (F1–F11) and the publication two more (F12, F13); F1–F3, F9, and F10 are discharged, and the remaining items are
 procedure-text or evidence-binding work for a corrective pass. Milestone 343
 (2026-12-09) is that corrective pass: it discharges F4, F5, F7, F8, and F11 —
 and F12, by binding the contention evidence to the published bytes — and makes
@@ -72,6 +72,7 @@ with the GitHub Release "0.5.3 release line". `eggnet-tls` stayed at
 
 | Subsystem | Milestone | Status | Implementation plan | Dependencies / handoff note |
 |---|---|---|---|---|
+| Direct H1 runtime | 352 | closing | `plans/implementation/direct-h1-runtime/352-core-passive-completion.md` | Additive compatibility-handle owner-task completion; native evidence pending. |
 | Docs architecture | 293 | closed | `plans/implementation/docs-architecture/293-architecture-overview-deep-dive-refresh.md` | Done; closure: `plans/closure/docs-architecture/293-architecture-overview-deep-dive-refresh.md`. |
 | Direct H1 runtime | 294 | closed | `plans/implementation/direct-h1-runtime/294-direct-tower-footprint-baseline.md` | Evidence gate closed; closure: `plans/closure/direct-h1-runtime/294-direct-tower-footprint-baseline.md`. No production changes. |
 | Direct H1 runtime | 295 | closed | `plans/implementation/direct-h1-runtime/295-direct-tower-hotpath-optimization.md` | Done; closure: `plans/closure/direct-h1-runtime/295-direct-tower-hotpath-optimization.md` (P1+P2 KEEP). |
