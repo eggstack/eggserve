@@ -47,7 +47,8 @@ const H2_ALPN_CONFLICT: &str = "TLS ALPN advertises h2 but this build has no htt
 /// - Query the listening address (via [`ServerHandle::local_addr`]; prefer
 ///   [`ServerHandle::tcp_local_addr`]/[`ServerHandle::endpoints`] for
 ///   Unix-only servers where `local_addr()` panics)
-/// - Request shutdown and wait (via [`ServerHandle::wait`]) or observe completion\n///   without requesting shutdown (via [`ServerHandle::wait_passive`])
+/// - Request shutdown and wait (via [`ServerHandle::wait`]) or observe completion
+///   without requesting shutdown (via [`ServerHandle::wait_passive`])
 ///
 /// Dropping the handle triggers graceful shutdown — the server stops
 /// accepting new connections and drains in-flight requests.
