@@ -79,7 +79,9 @@ fn domain_version_and_algorithm_policy_are_bound() {
         assert_eq!(signature.algorithm(), algorithm);
         assert_eq!(public.as_bytes().len(), algorithm.public_key_bytes());
         assert_eq!(signature.as_bytes().len(), algorithm.signature_bytes());
-        assert!(public.verify(policy, &context, b"payload", &signature).is_ok());
+        assert!(public
+            .verify(policy, &context, b"payload", &signature)
+            .is_ok());
         for bad in [&other_domain, &other_version] {
             assert_eq!(
                 public.verify(policy, bad, b"payload", &signature),
@@ -101,7 +103,10 @@ fn domain_version_and_algorithm_policy_are_bound() {
             public.verify(policy, &context, b"payload", &altered),
             Err(Error::InvalidSignature)
         );
-        let other_key = SigningKey::generate(algorithm).unwrap().public_key().unwrap();
+        let other_key = SigningKey::generate(algorithm)
+            .unwrap()
+            .public_key()
+            .unwrap();
         assert_eq!(
             other_key.verify(policy, &context, b"payload", &signature),
             Err(Error::InvalidSignature)
@@ -151,17 +156,22 @@ fn preflight_bounds_and_no_classical_signing() {
     let context = Context::new("domain", 1).unwrap();
     let key = SigningKey::generate(Algorithm::MlDsa65).unwrap();
     assert_eq!(
-        key.sign(&context, &vec![0; MAX_MESSAGE_BYTES + 1]).unwrap_err(),
+        key.sign(&context, &vec![0; MAX_MESSAGE_BYTES + 1])
+            .unwrap_err(),
         Error::MessageTooLarge
     );
     let maximum = vec![0; MAX_MESSAGE_BYTES];
     let signature = key.sign(&context, &maximum).unwrap();
-    assert!(key.public_key().unwrap().verify(
-        VerificationPolicy::RequireMlDsa65,
-        &context,
-        &maximum,
-        &signature,
-    ).is_ok());
+    assert!(key
+        .public_key()
+        .unwrap()
+        .verify(
+            VerificationPolicy::RequireMlDsa65,
+            &context,
+            &maximum,
+            &signature,
+        )
+        .is_ok());
 }
 
 #[test]
@@ -170,19 +180,36 @@ fn legacy_requires_explicit_migration_policy() {
     let legacy = Ed25519KeyPair::from_seed_unchecked(&[42; 32]).unwrap();
     let key = PublicKey::from_bytes(Algorithm::Ed25519, legacy.public_key().as_ref()).unwrap();
     let frame = context.frame(Algorithm::Ed25519, b"historical").unwrap();
-    let signature = Signature::from_bytes(Algorithm::Ed25519, legacy.sign(&frame).as_ref()).unwrap();
-    assert!(key.verify(
-        VerificationPolicy::LegacyEd25519Migration, &context, b"historical", &signature
-    ).is_ok());
-    for policy in [VerificationPolicy::RequireMlDsa65, VerificationPolicy::RequireMlDsa87] {
+    let signature =
+        Signature::from_bytes(Algorithm::Ed25519, legacy.sign(&frame).as_ref()).unwrap();
+    assert!(key
+        .verify(
+            VerificationPolicy::LegacyEd25519Migration,
+            &context,
+            b"historical",
+            &signature
+        )
+        .is_ok());
+    for policy in [
+        VerificationPolicy::RequireMlDsa65,
+        VerificationPolicy::RequireMlDsa87,
+    ] {
         assert_eq!(
             key.verify(policy, &context, b"historical", &signature),
             Err(Error::AlgorithmPolicy)
         );
     }
-    let modern = SigningKey::generate(Algorithm::MlDsa65).unwrap().public_key().unwrap();
+    let modern = SigningKey::generate(Algorithm::MlDsa65)
+        .unwrap()
+        .public_key()
+        .unwrap();
     assert_eq!(
-        modern.verify(VerificationPolicy::LegacyEd25519Migration, &context, b"historical", &signature),
+        modern.verify(
+            VerificationPolicy::LegacyEd25519Migration,
+            &context,
+            b"historical",
+            &signature
+        ),
         Err(Error::AlgorithmPolicy)
     );
 }
@@ -191,10 +218,16 @@ fn legacy_requires_explicit_migration_policy() {
 fn frame_format_is_fixed_and_injective_for_boundaries() {
     let ctx = Context::new("a/b", 7).unwrap();
     let frame = ctx.frame(Algorithm::MlDsa65, b"xy").unwrap();
-    assert_eq!(frame, b"eggnet-sign\0\x01\x01\0\0\0\x07\0\x03a/b\0\0\0\0\0\0\0\x02xy");
+    assert_eq!(
+        frame,
+        b"eggnet-sign\0\x01\x01\0\0\0\x07\0\x03a/b\0\0\0\0\0\0\0\x02xy"
+    );
     assert_ne!(
         frame,
-        Context::new("a", 7).unwrap().frame(Algorithm::MlDsa65, b"/bxy").unwrap()
+        Context::new("a", 7)
+            .unwrap()
+            .frame(Algorithm::MlDsa65, b"/bxy")
+            .unwrap()
     );
     assert_ne!(frame, ctx.frame(Algorithm::MlDsa87, b"xy").unwrap());
 }

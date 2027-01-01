@@ -278,8 +278,8 @@ impl SigningKey {
     ///
     /// The caller owns the seed's origin, storage and destruction.
     pub fn from_seed(algorithm: Algorithm, seed: &[u8; 32]) -> Result<Self, Error> {
-        let key = PqdsaKeyPair::from_seed(algorithm.signing()?, seed)
-            .map_err(|_| Error::Provider)?;
+        let key =
+            PqdsaKeyPair::from_seed(algorithm.signing()?, seed).map_err(|_| Error::Provider)?;
         Ok(Self { algorithm, key })
     }
 
@@ -292,7 +292,10 @@ impl SigningKey {
     pub fn sign(&self, context: &Context, message: &[u8]) -> Result<Signature, Error> {
         let frame = context.frame(self.algorithm, message)?;
         let mut raw = vec![0; self.algorithm.signature_bytes()];
-        let written = self.key.sign(&frame, &mut raw).map_err(|_| Error::Provider)?;
+        let written = self
+            .key
+            .sign(&frame, &mut raw)
+            .map_err(|_| Error::Provider)?;
         if written != raw.len() {
             return Err(Error::Provider);
         }
