@@ -87,6 +87,8 @@ jobs:
           toolchain: 1.89
       - name: MSRV cargo check
         run: cargo +1.89 check --workspace --all-targets
+      - name: MSRV signature foundation qualification
+        run: cargo +1.89 test --locked -p eggnet-sign
       - name: MSRV HTTP/2 cargo check
         run: cargo +1.89 check --workspace --all-targets --features http2,tls
       - name: MSRV HTTP/3 cargo check
@@ -182,6 +184,8 @@ jobs:
           python-version: "3.14"
       - name: Workspace compile (all targets)
         run: cargo check --workspace --all-targets
+      - name: Native signature foundation qualification
+        run: cargo test --locked -p eggnet-sign
       - name: HTTP/2 and TLS feature lane compile
         run: cargo check --workspace --all-targets --features http2,tls
       - name: HTTP/3 and TLS feature lane compile

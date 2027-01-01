@@ -1,5 +1,6 @@
 [workspace]
 members = [
+    "crates/eggnet-sign",
     "crates/eggnet-tls",
     "crates/eggserve-primitives",
     "crates/eggserve-server",
