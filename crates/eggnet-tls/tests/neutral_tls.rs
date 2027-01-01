@@ -45,7 +45,11 @@ fn client_config(server: &Identity, client: Option<&Identity>) -> Arc<rustls::Cl
     roots
         .add(CertificateDer::from(server.cert_der.clone()))
         .expect("server root");
-    let builder = rustls::ClientConfig::builder().with_root_certificates(roots);
+    let provider = rustls::crypto::ring::default_provider().into();
+    let builder = rustls::ClientConfig::builder_with_provider(provider)
+        .with_safe_default_protocol_versions()
+        .unwrap()
+        .with_root_certificates(roots);
     let mut config = match client {
         Some(client) => builder
             .with_client_auth_cert(client.certs.clone(), client.key.clone_key())
@@ -325,7 +329,10 @@ async fn custom_alpn_negotiates_end_to_end() {
     roots
         .add(CertificateDer::from(server.cert_der.clone()))
         .expect("server root");
-    let mut client = rustls::ClientConfig::builder()
+    let provider = rustls::crypto::ring::default_provider().into();
+    let mut client = rustls::ClientConfig::builder_with_provider(provider)
+        .with_safe_default_protocol_versions()
+        .unwrap()
         .with_root_certificates(roots)
         .with_no_client_auth();
     client.alpn_protocols = vec![b"eggress-tunnel".to_vec()];

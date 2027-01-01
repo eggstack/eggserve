@@ -76,7 +76,11 @@ fn client_config_for(
         let der = CertificateDer::from(root.clone());
         store.add(der).unwrap();
     }
-    let builder = rustls::ClientConfig::builder().with_root_certificates(store);
+    let provider = rustls::crypto::ring::default_provider().into();
+    let builder = rustls::ClientConfig::builder_with_provider(provider)
+        .with_safe_default_protocol_versions()
+        .unwrap()
+        .with_root_certificates(store);
     let config = match client_id {
         None => builder.with_no_client_auth(),
         Some(id) => builder
@@ -720,7 +724,10 @@ async fn concurrent_reload_handshake_race_safe() {
         store.add(CertificateDer::from(r.clone())).unwrap();
     }
     let client_cfg = Arc::new({
-        let mut c = rustls::ClientConfig::builder()
+        let provider = rustls::crypto::ring::default_provider().into();
+        let mut c = rustls::ClientConfig::builder_with_provider(provider)
+            .with_safe_default_protocol_versions()
+            .unwrap()
             .with_root_certificates(store)
             .with_no_client_auth();
         c.alpn_protocols = vec![b"http/1.1".to_vec()];
@@ -922,7 +929,10 @@ async fn tls_metadata_provenance_correct() {
     store
         .add(CertificateDer::from(srv.cert_der_bytes.clone()))
         .unwrap();
-    let mut cc = rustls::ClientConfig::builder()
+    let provider = rustls::crypto::ring::default_provider().into();
+    let mut cc = rustls::ClientConfig::builder_with_provider(provider)
+        .with_safe_default_protocol_versions()
+        .unwrap()
         .with_root_certificates(store)
         .with_no_client_auth();
     cc.alpn_protocols = vec![b"http/1.1".to_vec()];
@@ -1084,7 +1094,10 @@ async fn alpn_parity_survives_reload() {
     async fn get_with_alpn(addr: std::net::SocketAddr, roots: &[u8], alpn: &str) -> Vec<u8> {
         let mut store = rustls::RootCertStore::empty();
         store.add(CertificateDer::from(roots.to_vec())).unwrap();
-        let mut cc = rustls::ClientConfig::builder()
+        let provider = rustls::crypto::ring::default_provider().into();
+        let mut cc = rustls::ClientConfig::builder_with_provider(provider)
+            .with_safe_default_protocol_versions()
+            .unwrap()
             .with_root_certificates(store)
             .with_no_client_auth();
         cc.alpn_protocols = vec![alpn.as_bytes().to_vec()];

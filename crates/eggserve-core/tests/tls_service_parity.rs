@@ -39,14 +39,20 @@ fn make_tls_context() -> TlsContext {
     let cert_der: rustls::pki_types::CertificateDer<'static> = cert.into();
     let key_der = PrivatePkcs8KeyDer::from(key_pair.serialize_der());
 
-    let server_config = rustls::ServerConfig::builder()
+    let provider = rustls::crypto::ring::default_provider().into();
+    let server_config = rustls::ServerConfig::builder_with_provider(provider)
+        .with_safe_default_protocol_versions()
+        .unwrap()
         .with_no_client_auth()
         .with_single_cert(vec![cert_der.clone()], key_der.into())
         .expect("server TLS config");
 
     let mut root_store = rustls::RootCertStore::empty();
     root_store.add(cert_der).unwrap();
-    let client_config = rustls::ClientConfig::builder()
+    let provider = rustls::crypto::ring::default_provider().into();
+    let client_config = rustls::ClientConfig::builder_with_provider(provider)
+        .with_safe_default_protocol_versions()
+        .unwrap()
         .with_root_certificates(root_store)
         .with_no_client_auth();
 

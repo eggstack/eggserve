@@ -87,7 +87,10 @@ async fn caller_owned_tls_h1_stream_uses_direct_policy_api() {
     let certificate = rustls::pki_types::CertificateDer::from(certified.cert.der().to_vec());
     let private_key =
         rustls::pki_types::PrivateKeyDer::Pkcs8(certified.signing_key.serialize_der().into());
-    let mut server_config = rustls::ServerConfig::builder()
+    let provider = rustls::crypto::ring::default_provider().into();
+    let mut server_config = rustls::ServerConfig::builder_with_provider(provider)
+        .with_safe_default_protocol_versions()
+        .unwrap()
         .with_no_client_auth()
         .with_single_cert(vec![certificate.clone()], private_key)
         .unwrap();
@@ -142,7 +145,10 @@ async fn caller_owned_tls_h1_stream_uses_direct_policy_api() {
 
     let mut roots = rustls::RootCertStore::empty();
     roots.add(certificate).unwrap();
-    let mut client_config = rustls::ClientConfig::builder()
+    let provider = rustls::crypto::ring::default_provider().into();
+    let mut client_config = rustls::ClientConfig::builder_with_provider(provider)
+        .with_safe_default_protocol_versions()
+        .unwrap()
         .with_root_certificates(roots)
         .with_no_client_auth();
     client_config.alpn_protocols = vec![b"http/1.1".to_vec()];

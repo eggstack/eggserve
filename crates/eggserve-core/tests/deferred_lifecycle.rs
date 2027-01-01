@@ -671,13 +671,19 @@ async fn tls_deferred_fixed_length_parity() {
     let cert = params.self_signed(&key_pair).unwrap();
     let cert_der: rustls::pki_types::CertificateDer<'static> = cert.into();
     let key_der = rustls::pki_types::PrivatePkcs8KeyDer::from(key_pair.serialize_der());
-    let server_tls = rustls::ServerConfig::builder()
+    let provider = rustls::crypto::ring::default_provider().into();
+    let server_tls = rustls::ServerConfig::builder_with_provider(provider)
+        .with_safe_default_protocol_versions()
+        .unwrap()
         .with_no_client_auth()
         .with_single_cert(vec![cert_der.clone()], key_der.into())
         .unwrap();
     let mut roots = rustls::RootCertStore::empty();
     roots.add(cert_der).unwrap();
-    let client_tls = rustls::ClientConfig::builder()
+    let provider = rustls::crypto::ring::default_provider().into();
+    let client_tls = rustls::ClientConfig::builder_with_provider(provider)
+        .with_safe_default_protocol_versions()
+        .unwrap()
         .with_root_certificates(roots)
         .with_no_client_auth();
 

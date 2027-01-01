@@ -832,7 +832,10 @@ async fn wire_tls_after_proxy_ordering() {
     let cert_der = cert.der().to_vec();
     let key_der = key_pair.serialize_der();
 
-    let mut server_config = rustls::ServerConfig::builder()
+    let provider = rustls::crypto::ring::default_provider().into();
+    let mut server_config = rustls::ServerConfig::builder_with_provider(provider)
+        .with_safe_default_protocol_versions()
+        .unwrap()
         .with_no_client_auth()
         .with_single_cert(
             vec![rustls::pki_types::CertificateDer::from(cert_der.clone())],
@@ -863,7 +866,10 @@ async fn wire_tls_after_proxy_ordering() {
     root_store
         .add(rustls::pki_types::CertificateDer::from(cert_der))
         .unwrap();
-    let client_config = rustls::ClientConfig::builder()
+    let provider = rustls::crypto::ring::default_provider().into();
+    let client_config = rustls::ClientConfig::builder_with_provider(provider)
+        .with_safe_default_protocol_versions()
+        .unwrap()
         .with_root_certificates(root_store)
         .with_no_client_auth();
     let connector = tokio_rustls::TlsConnector::from(StdArc::new(client_config));
