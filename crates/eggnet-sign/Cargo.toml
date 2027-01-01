@@ -8,7 +8,10 @@ repository.workspace = true
 homepage.workspace = true
 description = "Transport-neutral domain-bound post-quantum signature policy"
 readme = "README.md"
-publish = false
+keywords = ["post-quantum", "ml-dsa", "signatures", "cryptography"]
+categories = ["cryptography", "authentication"]
+include = ["src/**", "tests/**", "vectors/**", "LICENSE", "README.md"]
+publish = ["crates-io"]
 
 [lints]
 workspace = true
