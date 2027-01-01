@@ -76,6 +76,7 @@ def main() -> int:
     packages = {package["name"]: package for package in metadata["packages"]}
 
     required = {
+        "eggnet-sign",
         "eggnet-tls",
         "eggserve-primitives",
         "eggserve-server",
@@ -100,6 +101,13 @@ def main() -> int:
             for dependency in packages[name]["dependencies"]
             if dependency["kind"] is None
         }
+
+    if direct("eggnet-sign") or production("eggnet-sign") != {"aws-lc-rs"}:
+        print("eggnet-sign must remain a neutral provider-only package", file=sys.stderr)
+        return 1
+    if any("eggnet-sign" in direct(name) for name in packages if name != "eggnet-sign"):
+        print("eggnet-sign must not enter existing product graphs", file=sys.stderr)
+        return 1
 
     primitives = direct("eggserve-primitives")
     forbidden = {"eggserve-core", "eggserve-server", "eggserve-static", "hyper", "hyper-util", "quinn", "h3", "h3-quinn", "rustls", "tokio", "rustix", "windows-sys"}
