@@ -61,7 +61,12 @@ async fn start_tls_server() -> TlsTestServer {
 
     let key = PrivateKeyDer::from_pem_file(&key_path).unwrap();
 
-    let config = rustls::ServerConfig::builder()
+    let provider = rustls::crypto::CryptoProvider::get_default()
+        .expect("fixture provider installed")
+        .clone();
+    let config = rustls::ServerConfig::builder_with_provider(provider)
+        .with_safe_default_protocol_versions()
+        .unwrap()
         .with_no_client_auth()
         .with_single_cert(certs, key)
         .unwrap();
@@ -129,7 +134,12 @@ async fn tls_handshake_succeeds() {
     let server = start_tls_server().await;
 
     // Use a standard client config without custom verifier
-    let config = rustls::ClientConfig::builder()
+    let provider = rustls::crypto::CryptoProvider::get_default()
+        .expect("fixture provider installed")
+        .clone();
+    let config = rustls::ClientConfig::builder_with_provider(provider)
+        .with_safe_default_protocol_versions()
+        .unwrap()
         .with_root_certificates(rustls::RootCertStore::empty())
         .with_no_client_auth();
 
@@ -297,7 +307,12 @@ async fn tls_shutdown_during_handshake() {
     let server = start_tls_server().await;
 
     // Start TLS handshake
-    let config = rustls::ClientConfig::builder()
+    let provider = rustls::crypto::CryptoProvider::get_default()
+        .expect("fixture provider installed")
+        .clone();
+    let config = rustls::ClientConfig::builder_with_provider(provider)
+        .with_safe_default_protocol_versions()
+        .unwrap()
         .with_root_certificates(rustls::RootCertStore::empty())
         .with_no_client_auth();
 
@@ -336,7 +351,12 @@ async fn tls_large_file_streaming() {
         }
     }
 
-    let config = rustls::ClientConfig::builder()
+    let provider = rustls::crypto::CryptoProvider::get_default()
+        .expect("fixture provider installed")
+        .clone();
+    let config = rustls::ClientConfig::builder_with_provider(provider)
+        .with_safe_default_protocol_versions()
+        .unwrap()
         .with_root_certificates(root_store)
         .with_no_client_auth();
 
@@ -495,7 +515,12 @@ async fn tls_concurrent_connections() {
     let server = start_tls_server().await;
 
     for _ in 0..5 {
-        let config = rustls::ClientConfig::builder()
+        let provider = rustls::crypto::CryptoProvider::get_default()
+            .expect("fixture provider installed")
+            .clone();
+        let config = rustls::ClientConfig::builder_with_provider(provider)
+            .with_safe_default_protocol_versions()
+            .unwrap()
             .with_root_certificates(rustls::RootCertStore::empty())
             .with_no_client_auth();
 

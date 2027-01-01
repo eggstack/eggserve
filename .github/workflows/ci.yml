@@ -87,6 +87,13 @@ jobs:
           toolchain: 1.89
       - name: MSRV cargo check
         run: cargo +1.89 check --workspace --all-targets
+      - name: Locked TLS protocol and resolver qualification
+        run: |
+          cargo +1.89 update -p rustls --precise 0.23.49
+          cargo +1.89 update --manifest-path crates/eggserve-python/Cargo.toml -p rustls --precise 0.23.49
+          git diff --exit-code -- Cargo.lock crates/eggserve-python/Cargo.lock
+          cargo +1.89 test --locked -p eggnet-tls --features pqc
+          cargo +1.89 test --locked -p eggnet-tls --no-default-features
       - name: MSRV signature foundation qualification
         run: cargo +1.89 test --locked -p eggnet-sign
       - name: MSRV HTTP/2 cargo check
@@ -184,6 +191,8 @@ jobs:
           python-version: "3.14"
       - name: Workspace compile (all targets)
         run: cargo check --workspace --all-targets
+      - name: Native category-5 TLS qualification
+        run: cargo test --locked -p eggnet-tls --features pqc
       - name: Native signature foundation qualification
         run: cargo test --locked -p eggnet-sign
       - name: HTTP/2 and TLS feature lane compile

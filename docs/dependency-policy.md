@@ -62,7 +62,7 @@ Rules:
   restate `default-features = true`.
 - **The excluded Python crate stays explicit.** `crates/eggserve-python` is
   excluded from the workspace and cannot use the workspace table at all. It
-  keeps every specification — including the `rustls` `0.23.46` floor —
+  keeps every specification — including the `rustls` `0.23.49` floor —
   literal in its own manifest, and it keeps its own `Cargo.lock`.
 - **Path dependencies stay local.** The `eggserve-*` crates are published path
   dependencies with per-crate versions; they are not table entries.
@@ -87,7 +87,7 @@ The following dependency categories are approved for initial development:
 | CLI parsing | manual (no clap) | Manual argument parsing in `eggserve-bin` |
 | Error derive | `thiserror` | Derive macro for Error types |
 | Python bindings | `pyo3` 0.30.1 (eggserve-python only) | PyO3 bindings for Python wheel; pinned above the current RustSec advisories affecting 0.24.x |
-| TLS | `rustls` 0.23.46+ (optional, feature-gated) | TLS termination; floor is security-sensitive (Plan 218, RUSTSEC-2026-0285; raised to 0.23.46 by Plan 318 for RUSTSEC-2026-0346, -0347, -0348, -0349) |
+| TLS | `rustls` 0.23.49+ (optional, feature-gated) | TLS termination; security floor 0.23.46 (Plan 318, RUSTSEC-2026-0346, -0347, -0348, -0349); Plan 353 raises the protocol floor for RFC 10024 |
 | TLS | `tokio-rustls` (optional, feature-gated) | Async TLS stream wrapping |
 | TLS | `rustls-pki-types` (optional, feature-gated) | PEM certificate and key parsing |
 | Neutral TLS substrate | `eggnet-tls` | Bounded server identity, SNI, WebPKI mTLS, trust/CRL parsing, and atomic reload; no application or transport dependencies |
@@ -181,7 +181,8 @@ the patched line:
   Python manifest carries its own `rustls` constraint for exactly this reason.
 - **rustls-family floors are security-sensitive.** RUSTSEC-2026-0285 requires
   `rustls >= 0.23.45`, and RUSTSEC-2026-0346, -0347, -0348, and -0349 require
-  `rustls >= 0.23.46`. The `0.23.46` caret floor is declared once in the root
+  `rustls >= 0.23.46`. Plan 353 raises the current caret floor to `0.23.49`
+  for the RFC 10024 P384MLKEM1024 group. It is declared once in the root
   `[workspace.dependencies]` table and inherited by every direct `rustls`
   constraint in the workspace (`eggnet-tls`, `eggserve-h3`, `eggserve-core`,
   and the `eggserve-server`/`eggserve-bin` dev-dependencies); the excluded
@@ -191,7 +192,7 @@ the patched line:
   release, move forward to a later patched release or disable the affected
   optional feature while investigating.
 - **The floor is what protects a consumer, not the resolution.** Every
-  lockfile in this repository already resolves `rustls 0.23.46`, but a
+  TLS-bearing lockfile in this repository now resolves `rustls 0.23.49`, but a
   consumer who writes `rustls = "=0.23.45"` in their own manifest can
   unify to the vulnerable release alongside these crates unless these crates
   refuse to accept it. That refusal *is* the floor, which is why the floor
@@ -199,7 +200,8 @@ the patched line:
 - **A static guard must protect the floor.** The supply-chain/topology gates
   must fail if any constraining manifest — including the excluded Python
   crate, the one place the workspace table cannot help — declares `rustls`
-  below `0.23.46` or drops it while declaring the `tls`/`http3` features.
+  different from the current `0.23.49` floor or drops it while declaring the
+  `tls`/`http3` features.
 - **Advisory-named floors are guarded offline (Plan 320).** Four further
   floors close the 2026-11 advisory set: RUSTSEC-2026-0523 and -0524 require
   `quinn-proto >= 0.11.19`, RUSTSEC-2026-0538 requires

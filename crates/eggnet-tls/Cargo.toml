@@ -25,12 +25,12 @@ http2 = []
 pqc = ["rustls/aws_lc_rs"]
 
 [dependencies]
-# The rustls security floor (Plan 218, RUSTSEC-2026-0285) is declared once in
+# The rustls protocol and security floor is declared once in
 # the root `[workspace.dependencies]` table and inherited here.
 rustls = { workspace = true, default-features = false, features = ["std", "ring"] }
 rustls-pki-types = { workspace = true, features = ["std"] }
 
 [dev-dependencies]
 rcgen = { workspace = true }
-tokio = { workspace = true, features = ["macros", "rt-multi-thread", "io-util", "time"] }
+tokio = { workspace = true, features = ["macros", "rt-multi-thread", "io-util", "time", "net"] }
 tokio-rustls = { workspace = true, default-features = true }

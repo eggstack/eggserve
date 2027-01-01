@@ -1170,7 +1170,7 @@ def check_plan318_rustls_floor() -> int:
     import re
 
     repo = Path(__file__).resolve().parent.parent
-    floor = "0.23.46"
+    floor = "0.23.49"
 
     manifests = [
         repo / "Cargo.toml",
@@ -1221,8 +1221,8 @@ def check_plan318_rustls_floor() -> int:
         actual = table_version.group("version") if table_version else "<none>"
         print(
             f"the workspace table declares `rustls` {actual}, but the "
-            f"security floor is {floor} (RUSTSEC-2026-0346, -0347, -0348, "
-            "-0349)",
+            f"security/protocol floor is {floor} (RUSTSEC-2026-0346, -0347, -0348, "
+            "-0349; RFC 10024 provider)",
             file=sys.stderr,
         )
         return 1
@@ -4187,7 +4187,7 @@ def run_self_tests() -> int:
             root,
             "Cargo.toml",
             "[workspace.dependencies]\n"
-            'rustls = { version = "0.23.46", default-features = false }\n',
+            'rustls = { version = "0.23.49", default-features = false }\n',
         )
         write(
             root,
@@ -4217,7 +4217,7 @@ def run_self_tests() -> int:
         write(
             root,
             "crates/eggserve-python/Cargo.toml",
-            '[dependencies]\nrustls = { version = "0.23.46", features = ["std"] }\n',
+            '[dependencies]\nrustls = { version = "0.23.49", features = ["std"] }\n',
         )
 
     with fake_repo() as root:
@@ -4245,6 +4245,15 @@ def run_self_tests() -> int:
             "plan318-table-floor-regressed",
             check_plan318_rustls_floor() == 1,
         )
+
+        make_318(root)
+        write(
+            root,
+            "Cargo.toml",
+            "[workspace.dependencies]\n"
+            'rustls = { version = "0.23.48", default-features = false }\n',
+        )
+        check("plan353-table-protocol-floor-regressed", check_plan318_rustls_floor() == 1)
 
         make_318(root)
         write(root, "Cargo.toml", "[workspace.dependencies]\nhttp = \"1\"\n")
