@@ -76,7 +76,10 @@ impl Fixture {
     }
 }
 
-fn provider(group: &'static dyn SupportedKxGroup, suite: SupportedCipherSuite) -> Arc<CryptoProvider> {
+fn provider(
+    group: &'static dyn SupportedKxGroup,
+    suite: SupportedCipherSuite,
+) -> Arc<CryptoProvider> {
     let mut p = aws_lc_rs::default_provider();
     p.kx_groups = vec![group];
     p.cipher_suites = vec![suite];
@@ -345,12 +348,20 @@ fn category5_required_client_auth_checks_trust() {
 #[test]
 fn category5_reload_never_downgrades() {
     let fixture = Fixture::new();
-    let initial = fixture
-        .builder()
-        .require_category5()
-        .require_hybrid()
-        .build()
-        .unwrap();
+    let named = || {
+        TlsServerConfig::builder()
+            .require_category5()
+            .require_hybrid()
+            .add_identity(
+                "localhost",
+                vec![fixture.cert.clone()],
+                fixture.key.clone_key().into(),
+            )
+            .unwrap()
+            .build()
+            .unwrap()
+    };
+    let initial = named();
     let handle = TlsReloadHandle::from_tls_server_config(&initial);
     let original = handle.current();
     let ordinary = fixture.builder().build().unwrap();
@@ -359,7 +370,7 @@ fn category5_reload_never_downgrades() {
     assert!(handle.try_replace_tls_server_config(&hybrid).is_err());
     assert!(handle.try_replace(fixture.server()).is_err());
     assert!(Arc::ptr_eq(&original, &handle.current()));
-    let replacement = fixture.builder().require_category5().build().unwrap();
+    let replacement = named();
     handle.try_replace_tls_server_config(&replacement).unwrap();
     assert!(!Arc::ptr_eq(&original, &handle.current()));
     let (mut c, mut s) = connections(fixture.client(), handle.current(), "localhost");

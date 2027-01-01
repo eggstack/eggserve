@@ -980,7 +980,8 @@ impl TlsReloadHandle {
     /// Returns an error on a different policy replacement of a strict handle, or
     /// if the reload lock is poisoned.
     pub fn try_replace_tls_server_config(&self, next: &TlsServerConfig) -> Result<(), TlsError> {
-        if self.required_policy != StrictPolicy::None && self.required_policy != next.strict_policy {
+        if self.required_policy != StrictPolicy::None && self.required_policy != next.strict_policy
+        {
             return Err(TlsError::InvalidTransportConfig(
                 if next.strict_policy == StrictPolicy::None {
                     "strict hybrid reload requires a strict hybrid snapshot".into()
