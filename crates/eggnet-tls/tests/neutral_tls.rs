@@ -45,7 +45,9 @@ fn client_config(server: &Identity, client: Option<&Identity>) -> Arc<rustls::Cl
     roots
         .add(CertificateDer::from(server.cert_der.clone()))
         .expect("server root");
-    let provider = rustls::crypto::ring::default_provider().into();
+    let provider = rustls::crypto::CryptoProvider::get_default()
+        .expect("fixture provider installed")
+        .clone();
     let builder = rustls::ClientConfig::builder_with_provider(provider)
         .with_safe_default_protocol_versions()
         .unwrap()
@@ -329,7 +331,9 @@ async fn custom_alpn_negotiates_end_to_end() {
     roots
         .add(CertificateDer::from(server.cert_der.clone()))
         .expect("server root");
-    let provider = rustls::crypto::ring::default_provider().into();
+    let provider = rustls::crypto::CryptoProvider::get_default()
+        .expect("fixture provider installed")
+        .clone();
     let mut client = rustls::ClientConfig::builder_with_provider(provider)
         .with_safe_default_protocol_versions()
         .unwrap()

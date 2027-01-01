@@ -922,7 +922,9 @@ mod tls_parity {
         let cert = params.self_signed(&key_pair).expect("self-sign cert");
         let cert_der: rustls::pki_types::CertificateDer<'static> = cert.into();
         let key_der = PrivatePkcs8KeyDer::from(key_pair.serialize_der());
-        let provider = rustls::crypto::ring::default_provider().into();
+        let provider = rustls::crypto::CryptoProvider::get_default()
+            .expect("fixture provider installed")
+            .clone();
         let server_config = rustls::ServerConfig::builder_with_provider(provider)
             .with_safe_default_protocol_versions()
             .unwrap()
@@ -931,7 +933,9 @@ mod tls_parity {
             .expect("server TLS config");
         let mut root_store = rustls::RootCertStore::empty();
         root_store.add(cert_der).unwrap();
-        let provider = rustls::crypto::ring::default_provider().into();
+        let provider = rustls::crypto::CryptoProvider::get_default()
+            .expect("fixture provider installed")
+            .clone();
         let client_config = rustls::ClientConfig::builder_with_provider(provider)
             .with_safe_default_protocol_versions()
             .unwrap()

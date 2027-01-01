@@ -221,7 +221,9 @@ async fn unix_only_with_tls_fails_closed() {
     let key = rustls_pki_types::PrivateKeyDer::Pkcs8(rustls_pki_types::PrivatePkcs8KeyDer::from(
         key_pair.serialize_der(),
     ));
-    let provider = rustls::crypto::ring::default_provider().into();
+    let provider = rustls::crypto::CryptoProvider::get_default()
+        .expect("fixture provider installed")
+        .clone();
     let tls_config = std::sync::Arc::new(
         rustls::ServerConfig::builder_with_provider(provider)
             .with_safe_default_protocol_versions()

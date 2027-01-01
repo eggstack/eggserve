@@ -39,7 +39,9 @@ fn make_tls_context() -> TlsContext {
     let cert_der: rustls::pki_types::CertificateDer<'static> = cert.into();
     let key_der = PrivatePkcs8KeyDer::from(key_pair.serialize_der());
 
-    let provider = rustls::crypto::ring::default_provider().into();
+    let provider = rustls::crypto::CryptoProvider::get_default()
+        .expect("fixture provider installed")
+        .clone();
     let server_config = rustls::ServerConfig::builder_with_provider(provider)
         .with_safe_default_protocol_versions()
         .unwrap()
@@ -49,7 +51,9 @@ fn make_tls_context() -> TlsContext {
 
     let mut root_store = rustls::RootCertStore::empty();
     root_store.add(cert_der).unwrap();
-    let provider = rustls::crypto::ring::default_provider().into();
+    let provider = rustls::crypto::CryptoProvider::get_default()
+        .expect("fixture provider installed")
+        .clone();
     let client_config = rustls::ClientConfig::builder_with_provider(provider)
         .with_safe_default_protocol_versions()
         .unwrap()

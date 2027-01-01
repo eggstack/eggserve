@@ -589,7 +589,9 @@ async fn h3_connect_echo_is_stream_scoped() {
     // H3 client (same pattern as http3_runtime.rs).
     let mut roots = rustls::RootCertStore::empty();
     roots.add(cert_der).unwrap();
-    let provider = rustls::crypto::ring::default_provider().into();
+    let provider = rustls::crypto::CryptoProvider::get_default()
+        .expect("fixture provider installed")
+        .clone();
     let mut tls = rustls::ClientConfig::builder_with_provider(provider)
         .with_safe_default_protocol_versions()
         .unwrap()

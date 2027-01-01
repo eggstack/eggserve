@@ -76,7 +76,9 @@ fn client_config_for(
         let der = CertificateDer::from(root.clone());
         store.add(der).unwrap();
     }
-    let provider = rustls::crypto::ring::default_provider().into();
+    let provider = rustls::crypto::CryptoProvider::get_default()
+        .expect("fixture provider installed")
+        .clone();
     let builder = rustls::ClientConfig::builder_with_provider(provider)
         .with_safe_default_protocol_versions()
         .unwrap()
@@ -724,7 +726,9 @@ async fn concurrent_reload_handshake_race_safe() {
         store.add(CertificateDer::from(r.clone())).unwrap();
     }
     let client_cfg = Arc::new({
-        let provider = rustls::crypto::ring::default_provider().into();
+        let provider = rustls::crypto::CryptoProvider::get_default()
+            .expect("fixture provider installed")
+            .clone();
         let mut c = rustls::ClientConfig::builder_with_provider(provider)
             .with_safe_default_protocol_versions()
             .unwrap()
@@ -929,7 +933,9 @@ async fn tls_metadata_provenance_correct() {
     store
         .add(CertificateDer::from(srv.cert_der_bytes.clone()))
         .unwrap();
-    let provider = rustls::crypto::ring::default_provider().into();
+    let provider = rustls::crypto::CryptoProvider::get_default()
+        .expect("fixture provider installed")
+        .clone();
     let mut cc = rustls::ClientConfig::builder_with_provider(provider)
         .with_safe_default_protocol_versions()
         .unwrap()
@@ -1094,7 +1100,9 @@ async fn alpn_parity_survives_reload() {
     async fn get_with_alpn(addr: std::net::SocketAddr, roots: &[u8], alpn: &str) -> Vec<u8> {
         let mut store = rustls::RootCertStore::empty();
         store.add(CertificateDer::from(roots.to_vec())).unwrap();
-        let provider = rustls::crypto::ring::default_provider().into();
+        let provider = rustls::crypto::CryptoProvider::get_default()
+            .expect("fixture provider installed")
+            .clone();
         let mut cc = rustls::ClientConfig::builder_with_provider(provider)
             .with_safe_default_protocol_versions()
             .unwrap()

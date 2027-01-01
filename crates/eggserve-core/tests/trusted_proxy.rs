@@ -832,7 +832,9 @@ async fn wire_tls_after_proxy_ordering() {
     let cert_der = cert.der().to_vec();
     let key_der = key_pair.serialize_der();
 
-    let provider = rustls::crypto::ring::default_provider().into();
+    let provider = rustls::crypto::CryptoProvider::get_default()
+        .expect("fixture provider installed")
+        .clone();
     let mut server_config = rustls::ServerConfig::builder_with_provider(provider)
         .with_safe_default_protocol_versions()
         .unwrap()
@@ -866,7 +868,9 @@ async fn wire_tls_after_proxy_ordering() {
     root_store
         .add(rustls::pki_types::CertificateDer::from(cert_der))
         .unwrap();
-    let provider = rustls::crypto::ring::default_provider().into();
+    let provider = rustls::crypto::CryptoProvider::get_default()
+        .expect("fixture provider installed")
+        .clone();
     let client_config = rustls::ClientConfig::builder_with_provider(provider)
         .with_safe_default_protocol_versions()
         .unwrap()

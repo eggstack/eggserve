@@ -4,8 +4,12 @@ Status: active. Baseline: merged main 2e126d265e925126f35dbd4187ea263acf4814ee.
 
 Owns only the neutral TLS leaf, source docs and the necessary shared Rustls
 version and lock qualification. The workspace's 30 deprecated Rustls
-fixture constructors now name the same ring provider and safe default
-protocol versions explicitly; no product provider policy changes. Preserve
+fixture constructors now retrieve the preinstalled fixture ring provider
+with the supported get_default API and specify the safe default protocol
+versions explicitly. Rustls deprecated ring::default_provider itself;
+its Ring and verification table are private, so reconstructing the
+provider is not an equivalent public API. Existing fixture initialization
+is unchanged; no product provider policy changes. Preserve
 existing ring-backed defaults,
 the explicit 768 policy and all downstream interfaces. Add identical
 P384MLKEM1024 (RFC 10024) and TLS_AES_256_GCM_SHA384 constraints to the
