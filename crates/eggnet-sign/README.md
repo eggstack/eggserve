@@ -3,12 +3,19 @@
 A transport-neutral Rust signature foundation for application artifacts,
 records and messages. Uses AWS-LC through the pinned stable
 `aws-lc-rs 1.19.0` interface; it does not implement cryptographic primitives or
-change TLS, QUIC, SSH or any existing EggServe product graph. This is an
-unpublished initial library, not a certificate, PKI, FIPS 140 or CNSA release.
+change TLS, QUIC, SSH or any existing EggServe product graph. The initial package candidate is version 0.1.0. It is not a certificate, PKI,
+FIPS 140 or CNSA release.
 
 ## Usage
 
-With the source workspace available:
+After the initial package is published to crates.io:
+
+```toml
+[dependencies]
+eggnet-sign = "0.1.0"
+```
+
+For development with the source workspace available:
 
 ```toml
 [dependencies]
@@ -74,7 +81,11 @@ chains, hybrid/dual signatures and hardware-backed keys are separate work.
 
 `cargo +1.89 test --locked -p eggnet-sign` uses independent NIST ACVP
 vectors plus domain, version, algorithm, size, tamper and legacy-policy
-tests. Native Windows/macOS and Linux gates run the same checks.
+tests. The same checks run on Linux, macOS and Windows. Independent public-API tests
+verify the documented frame in both provider directions and reject unframed
+legacy signatures. The package includes their sources and all six public
+NIST fixtures.
 See [vector provenance](vectors/README.md) and [NIST FIPS 204](https://csrc.nist.gov/pubs/fips/204/final).
 The provider's non-FIPS build and these sample-vector checks do not establish
-a validation certificate or complete ACVP conformance.
+a validation certificate or complete ACVP conformance. The AWS-LC C build
+requires the provider’s platform build prerequisites; the Rust MSRV is 1.89.

@@ -95,7 +95,9 @@ jobs:
           cargo +1.89 test --locked -p eggnet-tls --features pqc
           cargo +1.89 test --locked -p eggnet-tls --no-default-features
       - name: MSRV signature foundation qualification
-        run: cargo +1.89 test --locked -p eggnet-sign
+        run: |
+          cargo +1.89 test --locked -p eggnet-sign
+          bash scripts/verify-eggnet-sign-package.sh
       - name: MSRV HTTP/2 cargo check
         run: cargo +1.89 check --workspace --all-targets --features http2,tls
       - name: MSRV HTTP/3 cargo check

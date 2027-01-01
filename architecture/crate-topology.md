@@ -69,7 +69,7 @@ the embedding program (external ownership, typed rejection, tunnel
 decision, registry fixtures).
 
 ```text
-eggnet-sign            (unpublished, standalone signature policy; AWS-LC only)
+eggnet-sign            (standalone signature policy; AWS-LC only)
 eggnet-tls             (neutral rustls identity/trust/reload substrate)
 
 eggserve-primitives   (canonical values; transport-neutral dependencies)
@@ -92,7 +92,9 @@ eggserve-core         (compatibility/composition umbrella and protocol glue)
 
 ## Ownership
 
-`eggnet-sign` is a neutral, unpublished signature policy foundation. No
+`eggnet-sign` is a neutral signature policy foundation. The initial 0.1.0
+package candidate is independently prepared for crates.io; actual publication
+is a separate maintainer step. No
 existing product depends on it. Its only dependency is AWS-LC's stable
 signature provider; it owns bounded raw-key/signature types and canonical
 application domain framing, not transport, PKI or key storage.
