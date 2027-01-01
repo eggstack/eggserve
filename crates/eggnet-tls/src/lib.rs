@@ -541,7 +541,7 @@ impl rustls::server::ResolvesServerCert for SniResolver {
 #[derive(Debug, Clone)]
 pub struct TlsServerConfig {
     config: Arc<ServerConfig>,
-    strict_hybrid: bool,
+    strict_policy: StrictPolicy,
     identities: Vec<String>,
     has_default: bool,
     client_auth: ClientAuthMode,
@@ -585,10 +585,20 @@ impl TlsServerConfig {
     }
 }
 
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
+enum StrictPolicy {
+    #[default]
+    None,
+    #[cfg(feature = "pqc")]
+    Hybrid768,
+    #[cfg(feature = "pqc")]
+    Category5,
+}
+
 /// Builder for [`TlsServerConfig`].
 #[derive(Debug, Default)]
 pub struct TlsServerConfigBuilder {
-    strict_hybrid: bool,
+    strict_policy: StrictPolicy,
     identities: Vec<(String, Vec<CertificateDer<'static>>, PrivateKeyDer<'static>)>,
     default: Option<(Vec<CertificateDer<'static>>, PrivateKeyDer<'static>)>,
     client_auth: ClientAuthMode,
@@ -614,16 +624,32 @@ impl TlsServerConfigBuilder {
     #[cfg(feature = "pqc")]
     #[must_use]
     pub fn require_hybrid(mut self) -> Self {
-        self.strict_hybrid = true;
+        if self.strict_policy == StrictPolicy::None {
+            self.strict_policy = StrictPolicy::Hybrid768;
+        }
+        self
+    }
+
+    /// Require TLS 1.3, P384MLKEM1024 and AES-256-GCM/SHA-384.
+    ///
+    /// This key-establishment profile does not constrain certificate signatures.
+    /// Select before adding identities. A later call to
+    /// [`Self::require_hybrid`] cannot lower the selected profile.
+    #[cfg(feature = "pqc")]
+    #[must_use]
+    pub fn require_category5(mut self) -> Self {
+        self.strict_policy = StrictPolicy::Category5;
         self
     }
 
     fn selected_provider(&self) -> Arc<rustls::crypto::CryptoProvider> {
-        #[cfg(feature = "pqc")]
-        if self.strict_hybrid {
-            return pqc::require_hybrid_provider();
+        match self.strict_policy {
+            StrictPolicy::None => crypto_provider(),
+            #[cfg(feature = "pqc")]
+            StrictPolicy::Hybrid768 => pqc::require_hybrid_provider(),
+            #[cfg(feature = "pqc")]
+            StrictPolicy::Category5 => pqc::require_category5_provider(),
         }
-        crypto_provider()
     }
 
     /// Advertise H2 before HTTP/1.1 when `true` (default follows the crate
@@ -816,7 +842,7 @@ impl TlsServerConfigBuilder {
             Arc::clone(&provider),
         )?;
         let builder = ServerConfig::builder_with_provider(provider);
-        let builder = if self.strict_hybrid {
+        let builder = if self.strict_policy != StrictPolicy::None {
             builder.with_protocol_versions(&[&rustls::version::TLS13])
         } else {
             builder.with_safe_default_protocol_versions()
@@ -829,13 +855,13 @@ impl TlsServerConfigBuilder {
         config.alpn_protocols = alpn.clone();
         config.max_early_data_size = 0;
         #[cfg(feature = "pqc")]
-        if self.strict_hybrid {
+        if self.strict_policy != StrictPolicy::None {
             pqc::apply_strict_server_settings(&mut config);
         }
         identity_names.sort();
         Ok(TlsServerConfig {
             config: Arc::new(config),
-            strict_hybrid: self.strict_hybrid,
+            strict_policy: self.strict_policy,
             identities: identity_names,
             has_default,
             client_auth: self.client_auth,
@@ -891,7 +917,7 @@ fn build_client_verifier_with_provider(
 #[derive(Clone, Debug)]
 pub struct TlsReloadHandle {
     inner: Arc<RwLock<Arc<ServerConfig>>>,
-    require_validated_hybrid: bool,
+    required_policy: StrictPolicy,
 }
 
 impl TlsReloadHandle {
@@ -899,17 +925,17 @@ impl TlsReloadHandle {
     pub fn new(initial: Arc<ServerConfig>) -> Self {
         Self {
             inner: Arc::new(RwLock::new(initial)),
-            require_validated_hybrid: false,
+            required_policy: StrictPolicy::None,
         }
     }
 
     /// Create a handle from a validated TLS snapshot.
     ///
-    /// A strict hybrid initial snapshot pins that policy for later updates.
+    /// A strict hybrid initial snapshot pins that exact policy for later updates.
     pub fn from_tls_server_config(config: &TlsServerConfig) -> Self {
         Self {
             inner: Arc::new(RwLock::new(config.into_server_config())),
-            require_validated_hybrid: config.strict_hybrid,
+            required_policy: config.strict_policy,
         }
     }
 
@@ -934,7 +960,7 @@ impl TlsReloadHandle {
     /// Returns an error if the handle pins strict hybrid policy or the reload
     /// lock is poisoned. Use validated replacement for strict snapshots.
     pub fn try_replace(&self, next: Arc<ServerConfig>) -> Result<(), TlsError> {
-        if self.require_validated_hybrid {
+        if self.required_policy != StrictPolicy::None {
             return Err(TlsError::InvalidTransportConfig(
                 "strict hybrid reload requires a validated snapshot".into(),
             ));
@@ -951,12 +977,16 @@ impl TlsReloadHandle {
     ///
     /// # Errors
     ///
-    /// Returns an error on a non-strict replacement of a strict handle, or
+    /// Returns an error on a different policy replacement of a strict handle, or
     /// if the reload lock is poisoned.
     pub fn try_replace_tls_server_config(&self, next: &TlsServerConfig) -> Result<(), TlsError> {
-        if self.require_validated_hybrid && !next.strict_hybrid {
+        if self.required_policy != StrictPolicy::None && self.required_policy != next.strict_policy {
             return Err(TlsError::InvalidTransportConfig(
-                "strict hybrid reload requires a strict hybrid snapshot".into(),
+                if next.strict_policy == StrictPolicy::None {
+                    "strict hybrid reload requires a strict hybrid snapshot".into()
+                } else {
+                    "strict hybrid reload requires the original strict policy".into()
+                },
             ));
         }
         self.replace_snapshot(next.into_server_config())

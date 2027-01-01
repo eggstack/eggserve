@@ -14,7 +14,7 @@ eggnet-tls = "0.2.7"
 # eggnet-tls = { version = "0.2.7", features = ["pqc"] }
 ```
 
-- Rust 1.89 MSRV; Rustls 0.23.46 or later in the 0.23 series.
+- Rust 1.89 MSRV; Rustls 0.23.49 or later in the 0.23 series.
 - No default Cargo features. Existing ring-backed configurations are unchanged.
 - The additive `pqc` Cargo feature links AWS-LC; it does not automatically
   select a hybrid policy or change the process-wide Rustls provider.
@@ -40,6 +40,19 @@ eggnet-tls = "0.2.7"
   replacement methods ignore rejected updates. Use the fallible methods
   when the caller needs confirmation of a rotation.
 
+- The source tree provides `pqc::require_category5_client_config`,
+  `pqc::require_category5_server_config` and
+  `TlsServerConfig::builder().require_category5()`. They require the RFC
+  10024 P384MLKEM1024 group and TLS_AES_256_GCM_SHA384 with TLS 1.3.
+  They disable resumption and early data; neither classical-only nor
+  X25519MLKEM768-only peers can negotiate them. A validated reload handle
+  pins the selected strict profile and rejects a different one.
+  The ML-KEM component is category 5; conventional certificates are still
+  accepted under the existing trust policy. This is not full category-5
+  authentication, FIPS validation, CNSA compliance or QUIC qualification.
+  The existing 768 and default policies are not changed. The category-5
+  APIs are not in the published 0.2.7 crate.
+
 For a strict client, supply the roots used to verify the remote certificate:
 
 ```rust
@@ -52,7 +65,7 @@ fn client_config(roots: RootCertStore) -> Result<ClientConfig, rustls::Error> {
 }
 ```
 
-Use `rustls = { version = "0.23.46", default-features = false }` alongside
+Use `rustls = { version = "0.23.49", default-features = false }` alongside
 the `pqc` feature in your application. Load the appropriate trust roots
 before calling the function; the returned config is for the application's
 TLS transport and does not open connections.
