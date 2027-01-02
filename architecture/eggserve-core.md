@@ -20,8 +20,10 @@ carried forward on the `0.4.0` line via Plan 300, on the corrective
 `0.5.0` line via Plan 305 (`server`/`static`/`h3`/`core 0.5.0`,
 `primitives 0.2.3`, `bin 0.2.3`, wheel `0.2.5`), and on the `0.5.4` line
 via Plan 349 (`server`/`static`/`h3`/`core 0.5.4`, `primitives` 0.2.6,
-`bin` 0.2.6, `eggnet-tls` 0.2.7, wheel `0.5.4`). The crate is now at
-`0.5.4` on the published patch line; `0.5.3` is the previous published
+`bin` 0.2.6, `eggnet-tls` 0.2.7, wheel `0.5.4`), and on the `0.5.5` line
+via Plan 357 (`server`/`static`/`h3`/`core 0.5.5`, `primitives` 0.2.7,
+`bin` 0.2.7, `eggnet-tls` 0.2.8, wheel `0.5.5`). The crate is now at
+`0.5.5` on the published patch line; `0.5.4` is the previous published
 version.
 
 Plans 243–258 continue as an API-preserving maintenance index with no
@@ -373,7 +375,7 @@ and a single-owner `ServerCompletion` whose `wait(&mut self)` is
 cancellation-safe (borrowed future: `select!` over it and await again);
 legacy `wait(self)` remains source-compatible and discards terminal detail.
 The Core compatibility `ServerHandle` keeps `ready()`/`force_shutdown`/
-`wait(mut self)` (active graceful shutdown), and the 0.5.5 candidate adds
+`wait(mut self)` (active graceful shutdown), and 0.5.5 adds
 `wait_passive(&mut self)` for cancellation-safe passive owner completion.
 It has no `into_parts`.
 `connection_total_timeout == Duration::ZERO` opts out of only the hard

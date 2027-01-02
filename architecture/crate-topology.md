@@ -92,9 +92,8 @@ eggserve-core         (compatibility/composition umbrella and protocol glue)
 
 ## Ownership
 
-`eggnet-sign` is a neutral signature policy foundation. The initial 0.1.0
-package candidate is independently prepared for crates.io; actual publication
-is a separate maintainer step. No
+`eggnet-sign` is a neutral signature policy foundation. Version 0.1.0 was
+published independently to crates.io on 2027-01-02 (Plans 354 and 357). No
 existing product depends on it. Its only dependency is AWS-LC's stable
 signature provider; it owns bounded raw-key/signature types and canonical
 application domain framing, not transport, PKI or key storage.
@@ -163,7 +162,11 @@ Plan 342 published it; Plan 345 published the next patch line
 `eggnet-tls 0.2.6` (unchanged, not republished), wheel `0.5.3`; and Plan
 349 published the `0.5.4` patch line `server`/`static`/`h3`/`core 0.5.4`,
 `primitives`/`bin 0.2.6`, `eggnet-tls 0.2.7` (published separately
-2026-12-29, not republished), wheel `0.5.4`.
+2026-12-29, not republished), wheel `0.5.4`; and Plan 357 published the
+`0.5.5` patch line `server`/`static`/`h3`/`core 0.5.5`,
+`primitives`/`bin 0.2.7`, `eggnet-tls 0.2.8` (published separately
+2027-01-02, not republished), wheel `0.5.5`, alongside the independent
+`eggnet-sign 0.1.0` leaf.
 Existing top-level paths retain compatibility glue for Python, H2/H3, TLS,
 and legacy configuration; request/service/tunnel/canonical types are facades
 over the direct authorities — the canonical request/response vocabulary has
@@ -178,13 +181,14 @@ Those eight pairs are classified parallel implementations with an enforced
 drift bound, not shared kernels. Static/path/filesystem types are facades over the
 `eggserve-static` authority (no second parser, resolver, planner, or MIME
 table; `src/fs`, `src/path`, and `src/mime.rs` are deleted and the
-topology gate rejects their return). The unpublished source candidate is
+topology gate rejects their return). The current published product line is
 `eggserve-server`/`static`/`h3`/`core 0.5.5` / `primitives`/`bin 0.2.7` /
-`eggnet-tls 0.2.8` / wheel `0.5.5`; the independent `eggnet-sign 0.1.0`
-candidate has no product edge. The last published product line remains
+`eggnet-tls 0.2.8` / wheel `0.5.5` (Plan 357); the independent
+`eggnet-sign 0.1.0` leaf was published separately and has no product edge.
+The previous published product line is
 `eggserve-server`/`static`/`h3`/`core 0.5.4` / `primitives 0.2.6` /
-`bin 0.2.6` / `eggnet-tls 0.2.7` / wheel `0.5.4` patch line (Plan 349); the
-previous published line is `eggserve-server`/`static`/`h3`/`core 0.5.3` /
+`bin 0.2.6` / `eggnet-tls 0.2.7` / wheel `0.5.4` patch line (Plan 349);
+before it `eggserve-server`/`static`/`h3`/`core 0.5.3` /
 `primitives`/`bin 0.2.5` / `eggnet-tls 0.2.6` / wheel `0.5.3` (Plan 345;
 Plan 342 published the `0.5.2` line, Plan 305 published the superseded
 `0.5.0` line, Plan 300 published the superseded `0.4.0` line, and Plan 226

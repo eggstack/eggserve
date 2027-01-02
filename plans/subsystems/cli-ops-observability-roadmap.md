@@ -766,6 +766,55 @@ green; and tag `v0.5.4` with the GitHub Release "0.5.4 release line" were
 created. Closure:
 `plans/closure/cli-ops-observability/349-0-5-4-patch-line-publication.md`.
 
+### Milestone 357 — 0.5.5 patch-line publication and independent leaves
+
+Class: infrastructure (release publication).
+
+Objective: publish the independent `eggnet-sign 0.1.0` and `eggnet-tls 0.2.8`
+leaves and the maintainer-selected `0.5.5` product patch line — six Rust crates
+on crates.io and the `eggserve` wheel on PyPI — and close the record with
+registry-only consumer proof.
+
+Dependencies: Plans 352 (passive Core owner completion), 353 (category-5 key
+establishment in the TLS leaf), 354 (initial `eggnet-sign` package readiness),
+355 (explicit H1 Upgrade denial close), and 356 (stable connection-overlap
+measurement) supply the source changes; the 0.5.4 line and its reviewed
+dependency closure supply the published baseline. No new product dependency.
+
+Deliverable boundary: the independent leaf publications, the version line,
+the intra-workspace floors, the release procedure's execution, the two
+registries, the tag, and the GitHub Release. No feature-gate default,
+support-tier, or safe-default change; H3 remains experimental and ordinary
+TLS, CLI, and Python defaults stay unchanged.
+
+User or operator value: the passive Core completion, explicit H1 Upgrade denial
+close, and standardized category-5 TCP key-establishment profile are available
+from the registry, and the product line is published at `0.5.5` / `0.2.7`
+with every floor matching the published `eggnet-tls 0.2.8` leaf; the
+independent signer is available at `eggnet-sign 0.1.0`.
+
+Exit conditions: `eggnet-sign 0.1.0` published with recorded checksum and
+registry-only consumer proof; `eggnet-tls 0.2.8` visible with recorded checksum
+and registry-only lean/PQC proofs; six crates visible on crates.io at
+`0.5.5`/`0.2.7` with recorded checksums; thirteen wheels on ten platform tags
+at `0.5.5` on PyPI with the README as the description; three green soak records
+bound to the publication run's aggregate; registry-only consumer fixtures
+green; the tag and the GitHub Release in place; the closure record complete.
+
+Outcome: **published 2027-01-02.** `eggnet-sign 0.1.0` was published
+2027-01-02 (checksum `8d0b2e5d…`), `eggnet-tls 0.2.8` was published next
+(checksum `f839a542…`), and the six product crates (`server`/`static`/`h3`/
+`core 0.5.5`, `primitives`/`bin 0.2.7`) were published in dependency order with
+recorded checksums; the `eggserve 0.5.5` wheel was published on PyPI with 13
+files on 10 platform tags and the README as the description; exact-SHA CI
+`53262470827`, shared PQC `53262470825`, and strict transport `53262470911`
+were green on `6540a71`; the release rehearsal `53262730422`, publication run
+`53271812333`, and free-threaded soak `53273075610` (three green records bound
+to the publication aggregate) completed; registry-only consumer proofs were
+green; and tag `v0.5.5` with the GitHub Release "0.5.5 release line" were
+created. Closure:
+`plans/closure/cli-ops-observability/357-0-5-5-patch-line-publication.md`.
+
 ## 8. Cross-cutting requirements
 
 ### Storage and migration
@@ -853,5 +902,5 @@ changing any resolved version.
 | 344 | closed | `plans/implementation/cli-ops-observability/344-dependency-review-and-compatible-dependency-refresh.md` | `plans/closure/cli-ops-observability/344-dependency-review-and-compatible-dependency-refresh.md` | The maintainer-requested dependency review before the next release line. Verdict: no dependency needs updating for safety or correctness — no advisory on either side of any available transition (OSV), no yanked release, every first-party published version equals the version the tree declares, every candidate at or below MSRV 1.89 — with the three lockfiles refreshed anyway (4 root / 1 wheel / 1 fuzz transitions) so the tested closure equals the closure consumers resolve; only `hyper-util` is in the production graph; `matchit 0.8.4` stays parent-constrained by `axum` and is recorded as not actionable. No manifest requirement, product version, API, or tier changed; no publication. |
 | 345 | closed | `plans/implementation/cli-ops-observability/345-0-5-3-patch-line-publication.md` | `plans/closure/cli-ops-observability/345-0-5-3-patch-line-publication.md` | The `0.5.3` patch line, published 2026-12-10 from the release baseline `9a70c99`: six crates on crates.io (`server`/`static`/`h3`/`core 0.5.3`, `primitives`/`bin 0.2.5`) in dependency order with per-crate checksums, the `eggserve 0.5.3` wheel on PyPI with 13 files on 10 platform tags and the README as the description, release rehearsal `48606706877`, publication run `48619632955`, free-threaded soak `48631910865` with three green records, six registry-only consumer proofs, tag `v0.5.3` and the GitHub Release "0.5.3 release line". `eggnet-tls` unchanged at `0.2.6` and not republished. All thirteen post-publication smoke lanes are green, discharging F2; the one open finding, F1, is the hosted macOS arm64 runner capacity condition. |
 | 349 | closed | `plans/implementation/cli-ops-observability/349-0-5-4-patch-line-publication.md` | `plans/closure/cli-ops-observability/349-0-5-4-patch-line-publication.md` | `eggnet-tls 0.2.7` published 2026-12-29 (checksum `c85f44…`) from corrected PR #26 source and not republished. Product line `0.5.4` / `0.2.6` / wheel `0.5.4` published 2026-12-30 with all floors on `eggnet-tls ^0.2.7`: six crates on crates.io with per-crate checksums, 13 PyPI wheels on 10 platform tags with the README as description, exact-SHA CI `52638713581`, shared PQC `52638713155`, strict transport `52638713300`, rehearsal `52642395444`, publication run `52649401549`, free-threaded soak `52655601915` with three green records, eight registry-only consumer proofs, tag `v0.5.4` and GitHub Release "0.5.4 release line". |
-
-| 354 | active | `plans/implementation/cli-ops-observability/354-eggnet-sign-initial-package-readiness.md` | Pending exact native CI and package rehearsal. | Independent `eggnet-sign 0.1.0` initial package candidate; no product graph or cryptographic policy change, no publication. |
+| 354 | closed | `plans/implementation/cli-ops-observability/354-eggnet-sign-initial-package-readiness.md` | `plans/closure/cli-ops-observability/354-eggnet-sign-initial-package-readiness.md` | Independent `eggnet-sign 0.1.0` initial package published 2027-01-02 (checksum `8d0b2e5d…`) with exact-archive/VCS and registry-only consumer proof; no product graph or cryptographic policy change. |
+| 357 | closed | `plans/implementation/cli-ops-observability/357-0-5-5-patch-line-publication.md` | `plans/closure/cli-ops-observability/357-0-5-5-patch-line-publication.md` | Independent `eggnet-sign 0.1.0` and `eggnet-tls 0.2.8` leaves plus the `0.5.5` / `0.2.7` product patch line and wheel published 2027-01-02; exact-SHA CI `53262470827`/`53262470825`/`53262470911`, rehearsal `53262730422`, publication run `53271812333`, soak `53273075610` (three green records), registry-only consumer proofs, tag `v0.5.5`, and GitHub Release "0.5.5 release line". |

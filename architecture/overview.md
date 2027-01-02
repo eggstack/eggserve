@@ -68,15 +68,18 @@ corrective `0.5.0` line that carries the post-0.4.0 fix batch
 `0.2.5`) with registry-only proof; see
 `plans/implementation/direct-h1-runtime/305-corrective-040x-publication.md`.
 Current tree: `eggserve-server`/`eggserve-static`/
-`eggserve-h3`/`eggserve-core` at `0.5.4`, `eggserve-primitives` at `0.2.6`,
-`eggserve-bin` at `0.2.6`, `eggnet-tls` at `0.2.7`, `eggserve-python` wheel
-at `0.5.4` (the wheel version marches `eggserve-server`) — the published
+`eggserve-h3`/`eggserve-core` at `0.5.5`, `eggserve-primitives` at `0.2.7`,
+`eggserve-bin` at `0.2.7`, `eggnet-tls` at `0.2.8`, `eggnet-sign` at `0.1.0`
+(independent leaf, no product edge), `eggserve-python` wheel
+at `0.5.5` (the wheel version marches `eggserve-server`) — the published
 patch line (Plans 288–291 extend only the direct H1 boundary; 296 WP-A tower
 edge and 299 F3 trailer repair ride the 0.4.0 minor; 305 published the
 corrective 0.5.0 line, 342 published the 0.5.2 line on 2026-12-09, 345
-published the 0.5.3 line on 2026-12-10, and 349 published the 0.5.4 line on
-2026-12-30 after the standalone `eggnet-tls 0.2.7` leaf on 2026-12-29; the
-previous 0.5.3 line stays resolvable).
+published the 0.5.3 line on 2026-12-10, 349 published the 0.5.4 line on
+2026-12-30 after the standalone `eggnet-tls 0.2.7` leaf on 2026-12-29, and
+357 published the 0.5.5 line on 2027-01-02 after the standalone
+`eggnet-sign 0.1.0` and `eggnet-tls 0.2.8` leaves on the same day; the
+previous 0.5.4 line stays resolvable).
 
 ## What eggserve Is
 
@@ -138,6 +141,7 @@ eggserve/
 ├── Cargo.toml                  # workspace root (resolver = "2", edition 2021)
 ├── crates/
 │   ├── eggnet-tls/             # neutral rustls identity/trust/reload substrate
+│   ├── eggnet-sign/            # independent neutral signature policy foundation
 │   ├── eggserve-primitives/    # canonical transport-neutral model
 │   ├── eggserve-server/        # single mature H1 connection runtime + Service
 │   ├── eggserve-static/        # SOLE static/path/filesystem authority
@@ -170,6 +174,7 @@ by `scripts/check-crate-topology.py`; see
 
 ```
 eggnet-tls              (leaf: neutral rustls substrate, no internal deps)
+eggnet-sign             (independent leaf: signature policy; no product edge)
 
 eggserve-primitives     (leaf: canonical values, transport-neutral deps only)
         │
@@ -192,8 +197,9 @@ eggserve-core           (compatibility umbrella; facades over the leaves + H2/TL
 | Crate | Bird's-eye overview | Deep dive |
 |-------|---------------------|-----------|
 | `eggnet-tls` | Neutral rustls identity/trust/client-auth/reload substrate: bounded PEM parsing, key/cert pairing, SNI (exact + single-level wildcard), WebPKI mTLS modes, trust/CRL bounds, atomic reload snapshots, neutral ALPN hook. No HTTP, Tokio, QUIC, proxy, or filesystem-watcher dependency; production graph is `rustls` + `rustls-pki-types` only. | [eggnet-tls.md](eggnet-tls.md), [tls.md](tls.md) |
+| `eggnet-sign` | Independent neutral signature policy foundation: bounded raw-key/signature types, canonical application-domain framing, opt-in ML-DSA-65/87 signing and explicit policy verification; AWS-LC provider, no TLS or product dependency edge. | [crate README](../crates/eggnet-sign/README.md) |
 | `eggserve-primitives` | Canonical transport-neutral request/response/body/lifecycle/policy model: `Method`, `HttpVersion`, `HeaderBlock`, `RequestTarget`, `RequestHead`, `Request`/`RequestBody`/`RequestContext`/`RequestLifecycle`, `StatusCode`, `ResponseHead`/`ResponseBody`/`Response`, `BodyLength`, trailers/interim, proxy metadata, tunnel vocabulary, `StaticPolicy`, `Limits`. Small transport-neutral deps only (`bytes`, `futures-util`). | [eggserve-primitives.md](eggserve-primitives.md), [primitives-api.md](primitives-api.md) |
-| `eggserve-server` | Single mature H1 connection runtime and transport boundary (`0.5.4`): strict-H1 driver over any `AsyncRead + AsyncWrite` stream, single `Service` contract (+ additive `call_with_tunnel`), `RuntimeConfig`/`RuntimeState` admission pool, per-connection shutdown, listener TCP `Server`, tunnel execution (incl. Plan 284 direct opaque `TunnelIo`), `OpsContext` authority, response policy, shared limit kernel. Plans 270/280–283 add supervisory `ServerControl`/`ServerCompletion`, external policy/admission ownership with narrow `H1ConnectionPolicy` projection, typed rejection presentation, and opt-in absolute-form dispatch (Plan 278). Plans 288–291 add wider explicit parser ranges plus external aggregate-header and successful service Date/Server ownership. Plans 276–277 add opt-in `http-interop` and Tower adapters for direct H1 composition (296 WP-A: `tower` no longer activates `tower-layer`). Plan 299 repairs the H1 response-trailer F3 wire path (`TrailerDeclaration`, declared-trailer framing). Depends on primitives plus transport deps (`hyper`, `tokio`, …); never on static/core. `http2`/`tls` are inert compatibility feature names (H1-only crate). | [eggserve-server.md](eggserve-server.md), [runtime.md](runtime.md) |
+| `eggserve-server` | Single mature H1 connection runtime and transport boundary (`0.5.5`): strict-H1 driver over any `AsyncRead + AsyncWrite` stream, single `Service` contract (+ additive `call_with_tunnel`), `RuntimeConfig`/`RuntimeState` admission pool, per-connection shutdown, listener TCP `Server`, tunnel execution (incl. Plan 284 direct opaque `TunnelIo`), `OpsContext` authority, response policy, shared limit kernel. Plans 270/280–283 add supervisory `ServerControl`/`ServerCompletion`, external policy/admission ownership with narrow `H1ConnectionPolicy` projection, typed rejection presentation, and opt-in absolute-form dispatch (Plan 278). Plans 288–291 add wider explicit parser ranges plus external aggregate-header and successful service Date/Server ownership. Plans 276–277 add opt-in `http-interop` and Tower adapters for direct H1 composition (296 WP-A: `tower` no longer activates `tower-layer`). Plan 299 repairs the H1 response-trailer F3 wire path (`TrailerDeclaration`, declared-trailer framing). Plan 355 adds `TunnelCapability::close_after_denial`; Plan 352 adds `ServerHandle::wait_passive` in the compatibility handle. Depends on primitives plus transport deps (`hyper`, `tokio`, …); never on static/core. `http2`/`tls` are inert compatibility feature names (H1-only crate). | [eggserve-server.md](eggserve-server.md), [runtime.md](runtime.md) |
 | `eggserve-static` | SOLE static/path/filesystem/MIME/planning authority: `ConfinedPath` parsing, `SecureRoot`/`PinnedRoot` confinement, descriptor-relative (Unix) / handle-relative (Windows) resolution, capability bridge, MIME selection, conditional/range/ETag planner, `StaticService` request planning + rendering. Core keeps facades only. Plan 224 NO-GO: no capability-filesystem crate. | [eggserve-static.md](eggserve-static.md), [path-confinement.md](path-confinement.md), [filesystem-confinement.md](filesystem-confinement.md), [response-planning.md](response-planning.md) |
 | `eggserve-h3` | Experimental H3/QUIC transport adapter and sole QUIC dependency owner (`h3`/`h3-quinn`/`quinn` pinned set). Downward-only on primitives/server/`eggnet-tls`. Owns endpoint lifecycle, bounded QUIC/H3 policy, canonical request/response/tunnel adaptation, Alt-Svc. Blocked upstream (`hyperium/h3#338`, `#262` remainder); stays experimental. | [eggserve-h3.md](eggserve-h3.md), [http3.md](http3.md) |
 
@@ -201,9 +207,9 @@ eggserve-core           (compatibility umbrella; facades over the leaves + H2/TL
 
 | Crate | Bird's-eye overview | Deep dive |
 |-------|---------------------|-----------|
-| `eggserve-core` | Compatibility/composition umbrella (`0.5.4`; 0.2.1 via Plan 272, core-only 0.2.2 Tower repair via Plans 274–275, 0.4.0 via Plan 300, 0.5.0 via Plan 305): facades over the direct authorities (no second implementation) plus explicit transport glue (H2 wire mechanics, TLS/proxy/listener composition, extended `Server`/`ServerBuilder` orchestration, `ServeConfig`/`try_from_serve_config`, `StaticService` wrapper, thin H3 facade). Plan 249: compatibility `Auto` classifies before any Hyper service exists; core executes H2 only. Forwards server-owned `http-interop`/`tower` as compatibility re-exports; projects `OriginOnly` absolute-form default. Plan 225 facade closure; `0.3.0` breaking embedding contract via Plans 285–286, carried forward on the `0.4.0` line via Plan 300, on the corrective `0.5.0` line via Plan 305, and on the `0.5.4` line via Plan 349. Plan 308 carries the four direct-H1 ownership values on the compatibility `RuntimeConfig` with unchanged defaults. | [eggserve-core.md](eggserve-core.md), [runtime.md](runtime.md), [configuration.md](configuration.md) |
-| `eggserve-bin` | Static-only CLI binary (`0.2.6`; requirement-only bump via Plan 349, no behavior change). `main.rs` is a shim; real logic lives in `lib.rs` (`run`, `run_cli`) + `args.rs` (manual `[OPTIONS] [PORT] [DIRECTORY]` grammar, no clap) + `shutdown.rs` (signal handling) + `tls.rs` (neutral substrate re-export). Neutral policy/ops/limits/static paths name the leaf crates directly (Plan 221); extended orchestration goes through the core facade. | [eggserve-bin.md](eggserve-bin.md) |
-| `eggserve-python` | Workspace-excluded maturin/PyO3 (`0.30.1`, `abi3-py311`, CPython 3.11–3.15 build-once/test-many) wheel (`0.5.4`; Python distribution, Rust side tracks the `0.5.4` product leaves). `eggserve.server` six-class `http.server`-shaped facade (stock `SimpleHTTPRequestHandler` fast path only for the exact bare class), `eggserve.lowlevel` handler-only substrate (`RuntimeConfig`, `Server`, `Response.stream` over a 16-chunk bridge, `StaticResponder` composition; experimental H1-only `AsyncServer`), `eggserve.subprocess` lifecycle helpers. Bridge in `src/server/` submodules; async stays Python-side. H1-only facade (no new protocol surfaced to Python). | [eggserve-python.md](eggserve-python.md) |
+| `eggserve-core` | Compatibility/composition umbrella (`0.5.5`; 0.2.1 via Plan 272, core-only 0.2.2 Tower repair via Plans 274–275, 0.4.0 via Plan 300, 0.5.0 via Plan 305): facades over the direct authorities (no second implementation) plus explicit transport glue (H2 wire mechanics, TLS/proxy/listener composition, extended `Server`/`ServerBuilder` orchestration, `ServeConfig`/`try_from_serve_config`, `StaticService` wrapper, thin H3 facade). Plan 249: compatibility `Auto` classifies before any Hyper service exists; core executes H2 only. Forwards server-owned `http-interop`/`tower` as compatibility re-exports; projects `OriginOnly` absolute-form default. Plan 225 facade closure; `0.3.0` breaking embedding contract via Plans 285–286, carried forward on the `0.4.0` line via Plan 300, on the corrective `0.5.0` line via Plan 305, on the `0.5.4` line via Plan 349, and on the `0.5.5` line via Plan 357. Plan 308 carries the four direct-H1 ownership values on the compatibility `RuntimeConfig` with unchanged defaults. | [eggserve-core.md](eggserve-core.md), [runtime.md](runtime.md), [configuration.md](configuration.md) |
+| `eggserve-bin` | Static-only CLI binary (`0.2.7`; requirement-only bump via Plan 357, no behavior change). `main.rs` is a shim; real logic lives in `lib.rs` (`run`, `run_cli`) + `args.rs` (manual `[OPTIONS] [PORT] [DIRECTORY]` grammar, no clap) + `shutdown.rs` (signal handling) + `tls.rs` (neutral substrate re-export). Neutral policy/ops/limits/static paths name the leaf crates directly (Plan 221); extended orchestration goes through the core facade. | [eggserve-bin.md](eggserve-bin.md) |
+| `eggserve-python` | Workspace-excluded maturin/PyO3 (`0.30.1`, `abi3-py311`, CPython 3.11–3.15 build-once/test-many) wheel (`0.5.5`; Python distribution, Rust side tracks the `0.5.5` product leaves). `eggserve.server` six-class `http.server`-shaped facade (stock `SimpleHTTPRequestHandler` fast path only for the exact bare class), `eggserve.lowlevel` handler-only substrate (`RuntimeConfig`, `Server`, `Response.stream` over a 16-chunk bridge, `StaticResponder` composition; experimental H1-only `AsyncServer`), `eggserve.subprocess` lifecycle helpers. Bridge in `src/server/` submodules; async stays Python-side. H1-only facade (no new protocol surfaced to Python). | [eggserve-python.md](eggserve-python.md) |
 
 ### Feature flags
 

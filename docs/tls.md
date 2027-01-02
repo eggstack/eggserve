@@ -41,9 +41,11 @@ terminate TLS; it does not force TLS.
 
 ## Experimental Rust hybrid key exchange
 
-The EggServe 0.5.4 artifacts expose the following opt-in APIs through
-`eggnet-tls 0.2.7` (published 2026-12-29). The earlier published EggServe
-0.5.3 artifacts do not include these adapters. Enabling a Cargo feature alone
+The EggServe 0.5.5 artifacts expose the following opt-in APIs through
+`eggnet-tls 0.2.8` (published 2027-01-02); the earlier 0.5.4 artifacts
+exposed the X25519MLKEM768 adapters through `eggnet-tls 0.2.7` (published
+2026-12-29), and the earlier 0.5.3 artifacts do not include these adapters.
+Enabling a Cargo feature alone
 does not require hybrid negotiation, and there is no CLI or Python PQC switch.
 
 - For TCP, build `eggserve-core` with `tls-pqc` (also enables `tls`).
@@ -64,7 +66,7 @@ does not require hybrid negotiation, and there is no CLI or Python PQC switch.
   no application 0-RTT, and no live SNI reload. The ordinary core
   `http3` feature and PEM-path loader do not automatically select it.
 
-The published 0.5.4 hybrid constructors require TLS 1.3 with
+The published 0.5.4 and 0.5.5 hybrid constructors require TLS 1.3 with
 X25519MLKEM768 and disable resumption and early data. They retain certificate authentication and the
 configured trust policy; they do not provide post-quantum signatures, FIPS
 validation, or CNSA 2.0 compliance. Classical-only peers cannot connect to
@@ -72,10 +74,10 @@ a strict listener. Plain TLS/H3 behavior and existing support tiers are
 unchanged. For provider-preference versus strict policy, see the
 [eggnet-tls guide](../crates/eggnet-tls/README.md).
 
-### RFC 10024 category-5 TCP key establishment (0.5.5 release candidate)
+### RFC 10024 category-5 TCP key establishment (0.5.5)
 
-With `tls-pqc`, the unpublished 0.5.5 candidate and `eggnet-tls 0.2.8`
-add `eggserve_core::tls::require_category5_tcp_config(..., http2)` for a single
+With `tls-pqc`, the published 0.5.5 artifacts and `eggnet-tls 0.2.8`
+provide `eggserve_core::tls::require_category5_tcp_config(..., http2)` for a single
 identity, and the validated builder supports
 `TlsServerConfig::builder().require_category5()` for SNI and reload.
 Select the profile before adding identities; use `.http2(false)` for an
@@ -94,7 +96,8 @@ Category 5 refers to the ML-KEM component of key establishment. Certificate
 signatures and trust still follow the configured certificate policy; this
 does not establish category-5 authentication, full CNSA compliance, FIPS
 validation, or a category-5 HTTP/3/QUIC profile. It does not add a CLI or
-Python PQC switch and is not in the published 0.5.4 artifacts.
+Python PQC switch; the profile first appears in the published 0.5.5
+artifacts and is not in 0.5.4.
 
 ## CLI usage (single identity)
 

@@ -1,27 +1,45 @@
 # Changelog
 
-## 0.5.5 — release candidate (unpublished)
+## 0.5.5 — published 2027-01-02 (Plans 352–357)
 
-The proposed Rust line is `eggserve-server`/`static`/`h3`/`core 0.5.5`,
-`primitives`/`bin 0.2.7`, and the Python wheel `0.5.5`. The independent
-`eggnet-tls 0.2.8` leaf must be published before its dependent product
-crates; their declared minimum is `0.2.8`. The initial
-`eggnet-sign 0.1.0` leaf is a separate publication candidate, not an
-EggServe product dependency. These versions are not yet available from
-crates.io or PyPI.
+Published on 2027-01-02 by Plan 357 from tag `v0.5.5`. The Rust line is
+`eggserve-server`/`static`/`h3`/`core 0.5.5`, `eggserve-primitives`/`bin 0.2.7`,
+`eggnet-tls 0.2.8`; the wheel is `0.5.5` with 13 files on 10 platform tags —
+ten `cp311-abi3` wheels and the three `cp314-cp314t` free-threaded wheels,
+with the GitHub README as the PyPI description byte for byte. The independent
+`eggnet-sign 0.1.0` leaf was published separately on the same day and has no
+product dependency edge. `eggnet-tls 0.2.8` was published first on 2027-01-02
+and was not republished with the product crates; every product floor requires
+it. It supersedes the `0.5.4` line (`primitives`/`bin 0.2.6`,
+`eggnet-tls 0.2.7`, wheel `0.5.4`), which stays resolvable.
 
-- **Passive server completion.** Core embedding callers can observe the
-  owner with `ServerHandle::wait_passive(&mut self)` without requesting
-  shutdown. Cancelling the wait keeps completion owned by the caller;
-  unexpected task termination returns an error. The consuming `wait()`
-  still requests graceful shutdown, and forced shutdown includes the
+- **The `0.5.5` patch line and independent leaves (Plan 357).** The version
+  line moves to `eggserve-server`/`static`/`h3`/`core 0.5.5`,
+  `eggserve-primitives`/`bin 0.2.7`, and the `eggserve 0.5.5` wheel; every
+  product floor states `eggnet-tls = "0.2.8"`. The neutral leaf
+  `eggnet-tls 0.2.8` was published first on 2027-01-02 (checksum
+  `f839a542e6701248ff0bf378778b3eded7efb5962c75b44239cb4f214de8a34e`), and
+  the standalone `eggnet-sign 0.1.0` leaf was published independently
+  (checksum `8d0b2e5db905b602ce863c9c15ffad6d0aac72391f4bb918443df04f31882194`).
+  The line carries Plans 352–356: passive Core owner completion, the explicit
+  H1 Upgrade denial close, the standardized category-5 TCP key-establishment
+  profile, the initial application-signature package, and the stable
+  connection-overlap measurement gate. This is an additive patch line: no
+  feature-gate default, support-tier, or safe-default change; H3 remains
+  experimental and ordinary ring-backed TLS, CLI, and Python defaults are
+  unchanged.
+- **Passive server completion (Plan 352).** Core embedding callers can
+  observe the owner with `ServerHandle::wait_passive(&mut self)` without
+  requesting shutdown. Cancelling the wait keeps completion owned by the
+  caller; unexpected task termination returns an error. The consuming
+  `wait()` still requests graceful shutdown, and forced shutdown includes the
   owner join in its deadline.
-- **Explicit HTTP/1.1 Upgrade denial close.** A service can use
-  `TunnelCapability::close_after_denial()` and return an ordinary final
-  HTTP response; the runtime closes after completing that response,
-  without accepting a tunnel or reusing the connection. Dropping the
-  capability retains the ordinary HTTP denial behavior.
-- **Standardized category-5 key establishment over TCP.**
+- **Explicit HTTP/1.1 Upgrade denial close (Plan 355).** A service can use
+  `TunnelCapability::close_after_denial()` and return an ordinary final HTTP
+  response; the runtime closes after completing that response, without
+  accepting a tunnel or reusing the connection. Dropping the capability
+  retains the ordinary HTTP denial behavior.
+- **Standardized category-5 key establishment over TCP (Plan 353).**
   `eggnet-tls 0.2.8` adds RFC 10024 P384MLKEM1024 and
   TLS_AES_256_GCM_SHA384 strict TLS 1.3 constructors and validated
   snapshots. The Core `tls-pqc` adapter selects HTTP ALPN, and validated
@@ -32,8 +50,8 @@ crates.io or PyPI.
   certificate authentication is unchanged; this is not full CNSA
   compliance, FIPS validation, category-5 signature authentication or
   category-5 QUIC/H3 qualification.
-- **Independent application signatures.** `eggnet-sign 0.1.0` supplies
-  opt-in ML-DSA-65/87 application-frame signing and explicit policy
+- **Independent application signatures (Plan 354).** `eggnet-sign 0.1.0`
+  supplies opt-in ML-DSA-65/87 application-frame signing and explicit policy
   verification, separate from TLS, artifact format migration and trust
   lifecycle. It has no new classical signing API and does not enter any
   EggServe product graph.

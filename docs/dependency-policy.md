@@ -227,8 +227,8 @@ the patched line:
   `eggnet-tls` was never published past `0.2.0` while the workspace carried
   `0.2.5`, and `0.2.0` predates the bounded identity-PEM read. The dependents
   therefore require the version that supplies their supported API
-  (`eggnet-tls = "0.2.7"` for the last published product line;
-  `"0.2.8"` for the unpublished 0.5.5 candidate): as with `rustls`,
+  (`eggnet-tls = "0.2.8"` for the current published 0.5.5 line;
+  `"0.2.7"` for the previous 0.5.4 line): as with `rustls`,
   the refusal to accept an older release *is* the floor, and
   `cargo publish` fails closed until that version exists.
 - **Sibling repositories still declare bare rustls floors (Plan 222
@@ -244,15 +244,15 @@ the patched line:
 - **The ordinary TLS stack remains rustls/ring-only.** `native-tls` and
   `openssl-sys` are banned in `deny.toml`. The explicit experimental hybrid
   profiles (`eggserve-core/tls-pqc`, `eggserve-h3/pqc`) instead opt into
-  AWS-LC through the neutral TLS leaf (published 0.2.7, candidate 0.2.8);
-  only H3 additionally enables Quinn's AWS-LC adapter. Plain `tls` / `http3` builds and the stock CLI/Python
+  AWS-LC through the neutral TLS leaf (published 0.2.8; the 0.5.4 line used
+  0.2.7); only H3 additionally enables Quinn's AWS-LC adapter. Plain `tls` / `http3` builds and the stock CLI/Python
   frontends retain their existing choices. Verify the ordinary production
   graph with `cargo tree -e no-dev -p eggserve-bin --features tls`.
 - **Ring deprecation is scoped to the existing explicit provider.** The
   legacy ring constructor remains deliberately selected, with a narrow
   deprecation allowance, while the new hybrid adapter uses the shared
   strict policy (TLS 1.3 X25519MLKEM768, no resumption/early data). The
-  unpublished 0.2.8 leaf also supports the strict P384MLKEM1024/
+  published 0.2.8 leaf also supports the strict P384MLKEM1024/
   AES-256-GCM/SHA-384 TCP key-establishment profile. These are
   experimental embedding capabilities, not a product-default, tier, or
   post-quantum certificate-authentication promotion.
@@ -416,6 +416,15 @@ is the one this baseline resolves — the version bump moved only the local
 package entries in the three lockfiles, not a single third-party package.
 The product line requires the standalone `eggnet-tls 0.2.7` published on
 2026-12-29, which was not republished with the product crates.
+
+Plan 357 published the `0.5.5` product patch line and the independent leaves
+on 2027-01-02: the six product crates and the wheel moved, the standalone
+`eggnet-sign 0.1.0` leaf was published separately (no product edge), and the
+neutral `eggnet-tls 0.2.8` leaf was published first and not republished with
+the product crates. The workspace and excluded Python lockfiles resolve
+`rustls 0.23.49` (raised from `0.23.48` by Plan 353), while the declared
+`0.23.46` caret floor is unchanged; the fuzz lockfile moves only product
+versions.
 
 ## Release validation tool versions
 

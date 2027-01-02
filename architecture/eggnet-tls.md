@@ -109,8 +109,9 @@ configuration seen by new TCP handshakes; established sessions are unchanged.
 ## Historical cross-repository assessment (Plan 222)
 
 This section records the earlier Plan 222 baseline, not the current
-registry or dependency state. The 0.2.7 hybrid policy is separately tracked
-in [the shared TLS adoption plan](../plans/shared-eggnet-tls-pqc.md).
+registry or dependency state. The published `eggnet-tls 0.2.8` policy
+(including the 0.2.7 hybrid profile and the category-5 TCP profile) is
+separately tracked in [the shared TLS adoption plan](../plans/shared-eggnet-tls-pqc.md).
 
 Plan 222 uses this crate as the shared server-side TLS substrate. The
 eggserve-side work is complete; the eggress/eggfetch work lives in those

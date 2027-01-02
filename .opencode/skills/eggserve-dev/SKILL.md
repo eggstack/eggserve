@@ -168,20 +168,22 @@ corrective `0.5.0` line (`server`/`static`/
 carries the post-0.4.0 fix batch; 306-308 consolidate the runtime error
 authority, the connection-overlap ledger, and the compatibility config
 projection; 302 sweeps skill/agent-guide/docs/architecture version drift.
-Report the direct **registry** path as available at the 0.5.4-line versions
-(`server 0.5.4` + `primitives 0.2.6`); the compatibility path is
-`eggserve-core 0.5.4`, the CLI is `eggserve-bin 0.2.6`, and the wheel is
-`eggserve 0.5.4`. That line is **published** (Plan 349, 2026-12-30).
+Report the direct **registry** path as available at the 0.5.5-line versions
+(`server 0.5.5` + `primitives 0.2.7`); the compatibility path is
+`eggserve-core 0.5.5`, the CLI is `eggserve-bin 0.2.7`, and the wheel is
+`eggserve 0.5.5`. That line is **published** (Plan 357, 2027-01-02).
 Three release-state facts are easy to get wrong: `eggnet-tls` was published at
-`0.2.0` until the `0.5.2` line, is now published at `0.2.7` (2026-12-29,
-Plan 349), and the product line requires `0.2.7`, so a publication that
-changes the leaf must upload it first; `eggnet-tls` is **not**
-republished on a line that does not change it — the `0.5.3` line published
-six crates and left `eggnet-tls` at `0.2.6`, while the `0.5.4` line
-requires the previously published `0.2.7` and did not republish it; and the
-published PyPI `eggserve 0.5.4` set carries ten `cp311-abi3` wheels **and**
-the three Stable `cp314-cp314t` free-threaded wheels, with the GitHub README
-as its description byte for byte.
+`0.2.0` until the `0.5.2` line, is now published at `0.2.8` (2027-01-02,
+Plan 357), and the product line requires `0.2.8`, so a publication that
+changes the leaf must upload it as a separate leaf first; the product crate
+train never republishes `eggnet-tls` — the `0.5.5` line published `0.2.8`
+separately first, the `0.5.3` line published six crates and left
+`eggnet-tls` at `0.2.6`, and the `0.5.4` line required the previously
+published `0.2.7` without republishing it; and the published PyPI
+`eggserve 0.5.5` set carries ten `cp311-abi3` wheels **and** the three
+Stable `cp314-cp314t` free-threaded wheels, with the GitHub README as its
+description byte for byte. The independent `eggnet-sign 0.1.0` leaf is
+published separately and has no product dependency edge.
 
 Plan 212 extracts the reusable server-side TLS identity, SNI, WebPKI
 client-auth, trust/CRL, and reload substrate into the neutral `eggnet-tls`

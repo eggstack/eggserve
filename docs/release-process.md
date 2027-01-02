@@ -112,49 +112,6 @@ protect an already-completed upload.
 10. Review post-publication binary-only smoke checks.
 11. Optionally create and push a repository tag.
 
-### Proposed 0.5.5 release candidate (unpublished)
-
-| Package | Intended version |
-|---|---|
-| `eggnet-tls` | `0.2.8` (independent leaf) |
-| `eggserve-primitives`, `eggserve-bin` | `0.2.7` |
-| `eggserve-server`, `eggserve-static`, `eggserve-h3`, `eggserve-core`, Python wheel | `0.5.5` |
-| `eggnet-sign` | `0.1.0` (separate initial leaf) |
-
-This additive patch candidate carries passive Core owner completion, explicit
-H1 Upgrade denial close, and the standardized category-5 TCP key-establishment
-API. See [TLS](tls.md) and [the changelog](../CHANGELOG.md) for the preserved
-defaults and the limits on authentication, CNSA and QUIC claims. The signer
-has no product dependency edge and is published independently.
-
-Before any upload, freeze a clean reviewed release commit, pass its routine
-and native qualification gates, and pass the local layered package gate:
-`bash scripts/verify-cargo-packages.sh --mode all`. For the initial
-signer leaf, qualify its exact package independently with
-`bash scripts/verify-eggnet-sign-package.sh`. Neither local gate uploads
-to a registry. The maintainer verifies the crates.io version is unused,
-then dry-runs and publishes the independently qualified signer as a
-separate operation if ready.
-
-For the product train, the maintainer publishes the qualified neutral
-TLS leaf first and verifies its actual registry version/checksum. The
-remaining dry-run and publication order is:
-
-1. `eggnet-tls 0.2.8`
-2. `eggserve-primitives 0.2.7`
-3. `eggserve-server 0.5.5`
-4. `eggserve-static 0.5.5`
-5. `eggserve-h3 0.5.5`
-6. `eggserve-core 0.5.5`
-7. `eggserve-bin 0.2.7`
-
-Verify each registry package and its source provenance before a dependent
-upload. Rust publication is independent of the PyPI release. The wheel
-uses the same reviewed commit, the no-publication rehearsal and all
-required native/ABI gates above, followed by the exact publication
-aggregate's free-threaded soak and protected approval. Update the
-publication record only after the registry artifacts actually exist.
-
 ### Stable Rust API version selection
 
 Patch releases preserve source compatibility for the stable
@@ -189,18 +146,24 @@ The release metadata remains synchronized. Rust crates are published in
 dependency order only after routine CI and the local layered package gate pass.
 Crates.io publication is a manual maintainer action and must be confirmed
 before claiming downstream registry consumers are unblocked. The current
-published product line is the `0.5.x` Rust line (`eggnet-tls 0.2.7`;
-`eggserve-primitives 0.2.6`;
+published product line is the `0.5.x` Rust line (`eggnet-tls 0.2.8`;
+`eggserve-primitives 0.2.7`;
+`eggserve-server`/`eggserve-static`/`eggserve-h3`/`eggserve-core 0.5.5`;
+`eggserve-bin 0.2.7`; wheel `eggserve 0.5.5`; Plan 357), published
+2027-01-02 from tag `v0.5.5`; never roll back to `0.1.x`. The standalone
+neutral leaf was published separately at `eggnet-tls 0.2.8` on 2027-01-02
+([leaf record](#standalone-eggnet-tls-028-leaf-published-2027-01-02)) and was
+not republished with the product crates; the independent initial leaf
+`eggnet-sign 0.1.0` was also published separately on 2027-01-02
+([leaf record](#standalone-eggnet-sign-010-leaf-published-2027-01-02)).
+The previous product line (`eggnet-tls 0.2.7`; `eggserve-primitives 0.2.6`;
 `eggserve-server`/`eggserve-static`/`eggserve-h3`/`eggserve-core 0.5.4`;
-`eggserve-bin 0.2.6`; wheel `eggserve 0.5.4`; Plan 349), published
-2026-12-30 from tag `v0.5.4`; never roll back to `0.1.x`. The standalone
-neutral leaf was published separately at `eggnet-tls 0.2.7` on 2026-12-29
-([leaf record](#standalone-eggnet-tls-027-leaf-published-2026-12-29)) and was
-not republished with the product crates. The previous product line
+`eggserve-bin 0.2.6`; wheel `eggserve 0.5.4`; Plan 349) was published
+2026-12-30 from tag `v0.5.4`, and the earlier `0.5.3` line
 (`eggnet-tls 0.2.6`; `eggserve-primitives 0.2.5`;
 `eggserve-server`/`eggserve-static`/`eggserve-h3`/`eggserve-core 0.5.3`;
 `eggserve-bin 0.2.5`; wheel `eggserve 0.5.3`; Plan 345) was published
-2026-12-10 from tag `v0.5.3`, and the earlier `0.5.2` line
+2026-12-10 from tag `v0.5.3`. The earlier `0.5.2` line
 (`eggserve-primitives 0.2.4`;
 `eggserve-server`/`eggserve-static`/`eggserve-h3`/`eggserve-core 0.5.2`;
 `eggserve-bin 0.2.4`; wheel `eggserve 0.5.2`; Plan 342) was published
@@ -209,6 +172,7 @@ corrective line (`eggserve-primitives 0.2.3`;
 `eggserve-server`/`eggserve-static`/`eggserve-h3`/`eggserve-core 0.5.0`;
 `eggserve-bin 0.2.3`; wheel `eggserve 0.2.5`; Plan 305) was published
 2026-10-22 from tag `v0.5.0`; see
+[The `0.5.5` patch line](#the-055-patch-line-055--027--028-plan-357),
 [The `0.5.4` patch line](#the-054-patch-line-054--026--027-plan-349),
 [The `0.5.3` patch line](#the-053-patch-line-053--025--026-plan-345), and
 [The `0.5.2` patch line](#the-052-patch-line-052--024--026-plan-338).
@@ -223,6 +187,97 @@ requirement must be widened to `"0.5"`. Exact checksums, the exact-SHA CI
 run, and the registry-only consumer proof for the corrective line are
 recorded in `plans/closure/direct-h1-runtime/305-corrective-040x-publication.md`.
 
+### Standalone `eggnet-sign 0.1.0` leaf (published 2027-01-02)
+
+`eggnet-sign 0.1.0` is the initial independent signature leaf, published to
+crates.io on 2027-01-02 before the product line. It has no product dependency
+edge and was not republished with the `0.5.5` product crates. It supplies
+opt-in ML-DSA-65/87 application-frame signing and explicit policy
+verification, separate from TLS, artifact format migration, and trust
+lifecycle; see the [crate README](../crates/eggnet-sign/README.md). Its
+checksum is `8d0b2e5db905b602ce863c9c15ffad6d0aac72391f4bb918443df04f31882194`
+and it was qualified independently with
+`bash scripts/verify-eggnet-sign-package.sh`. Records:
+`plans/closure/cli-ops-observability/354-eggnet-sign-initial-package-readiness.md`
+and
+`plans/closure/cli-ops-observability/357-0-5-5-patch-line-publication.md`.
+
+### Standalone `eggnet-tls 0.2.8` leaf (published 2027-01-02)
+
+The root workspace version moved to 0.2.8 for the neutral TLS leaf only, and
+Plan 357 published it on 2027-01-02 before the dependent product crates. The
+additive RFC 10024 P384MLKEM1024 and TLS_AES_256_GCM_SHA384 strict TLS 1.3
+TCP constructors, validated reload pinning of the selected strict profile,
+and the Rustls `0.23.49` floor are described in the
+[crate README](../crates/eggnet-tls/README.md). The leaf has no EggServe
+product dependency and is released independently; it was **not** republished
+with the `0.5.5` product crates. Its checksum is
+`f839a542e6701248ff0bf378778b3eded7efb5962c75b44239cb4f214de8a34e`.
+Records: `plans/closure/cli-ops-observability/357-0-5-5-patch-line-publication.md`
+(Plan 353's feature closure remains pending).
+
+### The `0.5.5` patch line (`0.5.5` / `0.2.7` / `0.2.8`, Plan 357)
+
+Plan 357 published this additive patch line on 2027-01-02. The line is
+**published**:
+
+| Artifact | Published | Previous |
+|---|---|---|
+| `eggserve-server`, `eggserve-static`, `eggserve-h3`, `eggserve-core` | `0.5.5` | `0.5.4` |
+| `eggserve-primitives`, `eggserve-bin` | `0.2.7` | `0.2.6` |
+| `eggnet-tls` | `0.2.8` — published separately 2027-01-02, not republished | `0.2.7` |
+| `eggnet-sign` | `0.1.0` — separate initial leaf, no product edge | — |
+| wheel `eggserve` | `0.5.5` | `0.5.4` (13 files on 10 platform tags) |
+
+What this line carries:
+
+- Passive Core owner completion (`ServerHandle::wait_passive`, Plan 352).
+- Explicit direct-H1 Upgrade denial close
+  (`TunnelCapability::close_after_denial`, Plan 355), with the stable
+  connection-overlap measurement gate (Plan 356).
+- The standardized category-5 TCP key-establishment profile in
+  `eggnet-tls 0.2.8` (Plan 353), with the Core `tls-pqc` adapter selecting
+  HTTP ALPN and validated SNI reload pinning the selected profile. Resumption
+  and early data remain disabled; the Rustls floor is `0.23.49`.
+- The initial standalone application-signature leaf `eggnet-sign 0.1.0`
+  (Plan 354).
+- No feature-gate default, support-tier, or safe-default change: this is an
+  additive patch line on the `0.5.x` series, H3 remains experimental, and
+  ordinary ring-backed TLS/CLI/Python defaults are unchanged.
+
+`eggnet-tls 0.2.8` was published separately on 2027-01-02
+([leaf record](#standalone-eggnet-tls-028-leaf-published-2027-01-02)) and was
+**not** republished on this line. The root `[workspace.package] version`
+(`0.2.8`) is the `eggnet-tls` leaf line and the only inheritor of that table,
+and every product crate requires `^0.2.8`. `eggnet-sign 0.1.0` has no product
+dependency edge.
+
+#### crates.io publication order (manual maintainer action)
+
+Run from the release commit with a clean worktree, after routine CI and
+`bash scripts/verify-cargo-packages.sh --mode all` are green:
+
+```sh
+cargo publish -p eggnet-tls --locked
+cargo publish -p eggserve-primitives --locked
+cargo publish -p eggserve-server --locked
+cargo publish -p eggserve-static --locked
+cargo publish -p eggserve-h3 --locked
+cargo publish -p eggserve-core --locked
+cargo publish -p eggserve-bin --locked
+```
+
+`eggnet-sign` is qualified and published separately with
+`bash scripts/verify-eggnet-sign-package.sh` and is absent from the product
+train. Each step must be confirmed by registry visibility before the next one
+runs. Publication is not complete until a registry-only consumer resolves the
+published set.
+
+#### Release tag
+
+Tag and release only after both registries report the new versions. The tag is
+`v<rust-line>` (`v0.5.5`) and is a record, not a publication trigger.
+
 ### Standalone `eggnet-tls 0.2.7` leaf (published 2026-12-29)
 
 The root workspace version moved to 0.2.7 for the neutral TLS leaf only,
@@ -236,12 +291,12 @@ product line required `^0.2.6` and was not republished for this leaf).
 The standalone leaf record is in
 `plans/closure/tls-identity/348-publication-review-and-strict-reload-result.md`
 and `plans/closure/cli-ops-observability/349-0-5-4-patch-line-publication.md`.
-The next coordinated product release must choose new unused versions,
-synchronize the core/static/server/H3 line and primitives/bin line,
-intra-workspace minimum requirements, Python manifest/pyproject metadata
-and maintained lockfiles, and rerun the full product gates. No wheel
-version derives from the leaf version. Do not reuse the existing 0.5.4
-or 0.2.6 product artifact versions.
+The next coordinated product release (Plan 357) chose new unused versions —
+`0.5.5` / `0.2.7` / leaf `0.2.8` — synchronized the core/static/server/H3
+line and primitives/bin line, intra-workspace minimum requirements, Python
+manifest/pyproject metadata and maintained lockfiles, and reran the full
+product gates. No wheel version derives from the leaf version. Do not
+reuse an existing product artifact version.
 
 ### The `0.5.4` patch line (`0.5.4` / `0.2.6` / `0.2.7`, Plan 349)
 

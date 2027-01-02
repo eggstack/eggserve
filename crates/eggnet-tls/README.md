@@ -7,8 +7,7 @@ runtime or own sockets, HTTP, or QUIC.
 
 ## Dependencies
 
-This source is the unpublished 0.2.8 release candidate. After 0.2.8 is
-published, use:
+The 0.2.8 release is published on crates.io:
 
 ```toml
 [dependencies]
@@ -46,7 +45,7 @@ contain the category-5 APIs below.
   replacement methods ignore rejected updates. Use the fallible methods
   when the caller needs confirmation of a rotation.
 
-- The 0.2.8 candidate provides `pqc::require_category5_client_config`,
+- The 0.2.8 release provides `pqc::require_category5_client_config`,
   `pqc::require_category5_server_config` and
   `TlsServerConfig::builder().require_category5()`. They require the RFC
   10024 P384MLKEM1024 group and TLS_AES_256_GCM_SHA384 with TLS 1.3.

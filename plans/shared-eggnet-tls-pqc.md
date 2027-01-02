@@ -22,10 +22,13 @@ Decision: extend the existing published `eggnet-tls` crate in place. It has no E
 - EggFetch: rebase its already-qualified per-client approach onto the shared crate only after preserving the exact stock artifact, compatibility, and HTTP/3 contract. No EggFetch change is required to begin the crate work.
 
 Status: the shared provider and strict SNI implementation are merged to main
-(PRs #22 and #23). Three-platform Rust 1.89 checks and the unpublished 0.2.7
-package rehearsal passed on the qualified source; see the renewal evidence at
+(PRs #22 and #23), and `eggnet-tls 0.2.7` was published on 2026-12-29.
+`eggnet-tls 0.2.8` was published on 2027-01-02 with the RFC 10024
+P384MLKEM1024 / TLS_AES_256_GCM_SHA384 category-5 TCP profile and the
+Rustls 0.23.49 floor; publication evidence is recorded in
+`plans/closure/cli-ops-observability/357-0-5-5-patch-line-publication.md`.
+The earlier 0.2.7 package rehearsal passed on the qualified source; see the
 [package rehearsal](https://github.com/eggstack/eggserve/actions/runs/50943599777)
 and [post-merge native qualification](https://github.com/eggstack/eggserve/actions/runs/50948637211).
-This does not publish the crate or qualify downstream releases. Publication is a
-separate maintainer-controlled action, after the exact publication candidate's
-package and CI checks pass.
+Publication remained a separate maintainer-controlled action after the exact
+candidate's package and CI checks passed.

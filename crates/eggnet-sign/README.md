@@ -3,12 +3,12 @@
 A transport-neutral Rust signature foundation for application artifacts,
 records and messages. Uses AWS-LC through the pinned stable
 `aws-lc-rs 1.19.0` interface; it does not implement cryptographic primitives or
-change TLS, QUIC, SSH or any existing EggServe product graph. The initial package candidate is version 0.1.0. It is not a certificate, PKI,
+change TLS, QUIC, SSH or any existing EggServe product graph. The initial published package is version 0.1.0. It is not a certificate, PKI,
 FIPS 140 or CNSA release.
 
 ## Usage
 
-After the initial package is published to crates.io:
+Install from crates.io:
 
 ```toml
 [dependencies]

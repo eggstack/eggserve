@@ -1,6 +1,9 @@
 # Plan 354: EggNet-Sign initial package readiness
 
-Status: active, publication withheld for separate maintainer action.
+Status: implemented and closed (closure:
+`plans/closure/cli-ops-observability/354-eggnet-sign-initial-package-readiness.md`,
+closed). The standalone `eggnet-sign 0.1.0` leaf was published independently
+to crates.io on 2027-01-02 by Plan 357.
 
 ## Objective
 
@@ -49,3 +52,13 @@ No registry write, tag, release or product dependency, no real key generation
 for deployment, no migration of protocol-native signatures, and no claim of
 FIPS or CNSA compliance. Existing product defaults and the other lockfiles
 remain unchanged.
+
+## Publication outcome
+
+Published independently on 2027-01-02: `eggnet-sign 0.1.0` is visible on
+crates.io with checksum
+`8d0b2e5db905b602ce863c9c15ffad6d0aac72391f4bb918443df04f31882194`, is not
+yanked, and has a green registry-only consumer proof at stable and MSRV 1.89.
+The exact-archive/VCS check passed before publication on the clean release
+tree. Closure:
+`plans/closure/cli-ops-observability/354-eggnet-sign-initial-package-readiness.md`.

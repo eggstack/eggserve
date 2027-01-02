@@ -1,11 +1,11 @@
 # eggserve-bin — Deep Dive
 
-The static-only CLI binary crate (`eggserve-bin 0.2.6`; published via Plan 349 — the previous published crate was `0.2.5`). `main.rs` is a shim
+The static-only CLI binary crate (`eggserve-bin 0.2.7`; published via Plan 357 — the previous published crate was `0.2.6`). `main.rs` is a shim
 over `lib.rs` (`run`/`run_cli`); `args.rs` owns the manual grammar (no clap);
 `shutdown.rs` owns signal handling; `tls.rs` re-exports the neutral TLS
 substrate. Neutral policy/observability/static paths name the leaf crates
 directly (Plan 221); extended TLS/H2/H3 orchestration goes through the closed
-compatibility facade (Plan 225). The published `0.2.6` shipped alongside the `0.5.4` leaves via Plan 349 (requirement-only bump; no behavior change; Plan 345 published `0.2.5`, Plan 342 published `0.2.4`, Plan 305 published `0.2.3`, Plan 300 published the superseded `0.4.0` line at `0.2.2`, and Plan 286 published `0.2.1`).
+compatibility facade (Plan 225). The published `0.2.7` shipped alongside the `0.5.5` leaves via Plan 357 (requirement-only bump; no behavior change; Plan 349 published `0.2.6`, Plan 345 published `0.2.5`, Plan 342 published `0.2.4`, Plan 305 published `0.2.3`, Plan 300 published the superseded `0.4.0` line at `0.2.2`, and Plan 286 published `0.2.1`).
 
 ## Module map
 
