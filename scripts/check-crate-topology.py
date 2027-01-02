@@ -1766,10 +1766,10 @@ PLAN253_DRIFT_CEILINGS = {
     "deferred_body": {"similarity_floor": 0.9950, "changed_lines_ceiling": 0},
     "lifecycle": {"similarity_floor": 0.9400, "changed_lines_ceiling": 14},
     "request": {"similarity_floor": 0.8900, "changed_lines_ceiling": 75},
-    "response": {"similarity_floor": 0.3800, "changed_lines_ceiling": 639},
-    "pipeline": {"similarity_floor": 0.7000, "changed_lines_ceiling": 650},
+    "response": {"similarity_floor": 0.399494, "changed_lines_ceiling": 619},
+    "pipeline": {"similarity_floor": 0.701754, "changed_lines_ceiling": 646},
     "activity": {"similarity_floor": 0.8400, "changed_lines_ceiling": 113},
-    "driver": {"similarity_floor": 0.6000, "changed_lines_ceiling": 377},
+    "driver": {"similarity_floor": 0.602073, "changed_lines_ceiling": 375},
 }
 
 
@@ -1896,6 +1896,33 @@ def _plan253_normalized_lines(path: Path, side: str) -> list[str]:
     return lines
 
 
+PLAN253_MAX_LINES = 4096
+PLAN253_MAX_CELLS = 8_000_000
+
+
+def _plan253_matched_lines(direct: list[str], core: list[str]) -> int:
+    """Maximum exact in-order line matches, with bounded row storage/work."""
+    if (
+        len(direct) > PLAN253_MAX_LINES
+        or len(core) > PLAN253_MAX_LINES
+        or len(direct) * len(core) > PLAN253_MAX_CELLS
+    ):
+        raise ValueError("normalized connection-pair comparison exceeds work bound")
+    if direct == core:
+        return len(direct)
+    if len(direct) < len(core):
+        direct, core = core, direct
+
+    row = [0] * (len(core) + 1)
+    for left in direct:
+        diagonal = 0
+        for index, right in enumerate(core, 1):
+            above = row[index]
+            row[index] = diagonal + 1 if left == right else max(above, row[index - 1])
+            diagonal = above
+    return row[-1]
+
+
 def check_plan253_drift() -> int:
     """Enforce the Plan 307 connection-overlap drift bound.
 
@@ -1905,8 +1932,6 @@ def check_plan253_drift() -> int:
     recorded ceiling. The comparison is semantic: comments, import prefixes,
     and formatting do not count.
     """
-    import difflib
-
     repo = Path(__file__).resolve().parent.parent
     direct_conn = repo / "crates/eggserve-server/src/connection"
     core_conn = repo / "crates/eggserve-core/src/server/connection"
@@ -1924,12 +1949,14 @@ def check_plan253_drift() -> int:
             return 1
         direct_lines = _plan253_normalized_lines(direct_path, "direct")
         core_lines = _plan253_normalized_lines(core_path, "core")
-        matcher = difflib.SequenceMatcher(None, direct_lines, core_lines, autojunk=False)
-        similarity = matcher.ratio()
-        matched = sum(
-            tag[2] - tag[1] for tag in matcher.get_opcodes() if tag[0] == "equal"
-        )
-        changed = (len(direct_lines) - matched) + (len(core_lines) - matched)
+        try:
+            matched = _plan253_matched_lines(direct_lines, core_lines)
+        except ValueError as error:
+            print(f"Plan 253 connection/{name}.rs: {error}", file=sys.stderr)
+            return 1
+        total = len(direct_lines) + len(core_lines)
+        similarity = 2 * matched / total if total else 1.0
+        changed = total - 2 * matched
         if (
             similarity < ceiling["similarity_floor"]
             or changed > ceiling["changed_lines_ceiling"]
@@ -3527,6 +3554,44 @@ def run_self_tests() -> int:
         make_307(root)
         (root / "crates/eggserve-core/src/server/connection/transport.rs").unlink()
         check("plan307-drift-pair-loss", check_plan253_drift() == 1)
+
+    # Competing, crossing contiguous anchors can change a greedy match
+    # after a single insertion, even when the optimal ordered match is stable.
+    a = ["start", "a1", "a2", "a3", "a4", "a5", "direct-only", "b1", "b2", "b3", "b4", "end"]
+    b = ["start", "b1", "b2", "b3", "b4", "core-only", "a1", "a2", "a3", "a4", "a5", "end"]
+    inserted = a[:3] + ["new"] + a[3:]
+    check(
+        "plan307-drift-fragmented-anchor",
+        _plan253_matched_lines(a, b) == _plan253_matched_lines(inserted, b) == 7,
+    )
+
+    # In-order matching is insensitive to a single insertion in a repeated
+    # structural block; the changed-line budget must still fail closed.
+    with fake_repo() as root:
+        make_307(root)
+        direct = root / "crates/eggserve-server/src/connection/pipeline.rs"
+        core = root / "crates/eggserve-core/src/server/connection/pipeline.rs"
+        shared = [f"fn shared_{i}() {{}}" for i in range(1000)]
+        direct.write_text("\n".join(shared) + "\n")
+        core.write_text("\n".join(shared[:500] + ["fn added() {}"] + shared[500:]) + "\n")
+        a = _plan253_normalized_lines(direct, "direct")
+        b = _plan253_normalized_lines(core, "core")
+        check(
+            "plan307-drift-single-insertion",
+            len(a) + len(b) - 2 * _plan253_matched_lines(a, b) == 1
+            and check_plan253_drift() == 0,
+        )
+        limit = PLAN253_DRIFT_CEILINGS["pipeline"]["changed_lines_ceiling"]
+        core.write_text("\n".join(shared + [f"fn added_{i}() {{}}" for i in range(limit + 1)]) + "\n")
+        check("plan307-drift-over-budget", check_plan253_drift() == 1)
+        core.write_text("fn oversized() {}\n" * (PLAN253_MAX_LINES + 1))
+        check("plan307-drift-work-bound", check_plan253_drift() == 1)
+        try:
+            _plan253_matched_lines(["a"] * PLAN253_MAX_LINES, ["b"] * PLAN253_MAX_LINES)
+        except ValueError:
+            check("plan307-drift-cell-bound", True)
+        else:
+            check("plan307-drift-cell-bound", False)
 
     # 5. Plan 219: second confinement authority fails closed.
     with fake_repo() as root:
