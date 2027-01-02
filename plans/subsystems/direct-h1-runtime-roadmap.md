@@ -460,3 +460,4 @@ The capability milestones 1–3 remain closed and the 294–297 polish campaign 
 | 18 | closing | `plans/implementation/direct-h1-runtime/346-static-eepsite-origin.md` | `plans/closure/direct-h1-runtime/346-static-eepsite-origin.md` | Local verification; hosted CI pending. |
 | 19 | closing | `plans/implementation/direct-h1-runtime/352-core-passive-completion.md` | — | Native qualification pending; passive owner-task completion in compatibility runtime. |
 | 20 | active | `plans/implementation/direct-h1-runtime/355-upgrade-denial-close.md` | — | Local wire proof; existing CI and maintainer review pending. No publication. |
+| 21 | active | `plans/implementation/direct-h1-runtime/356-stable-connection-overlap-measurement.md` | — | Local topology and mutation evidence; maintainer review pending. |
