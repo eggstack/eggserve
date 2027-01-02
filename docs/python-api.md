@@ -170,12 +170,14 @@ server.wait()
   empty-chunk branch, so a `b""`-yielding iterator stops. A Python
   `__next__` that blocks indefinitely cannot be interrupted: the thread may
   outlive the request and server shutdown, holding its permit until it
-  returns. A plain iterable is single-consumer: handing the same iterator
-  to two concurrent `Response.stream` requests lets both producers advance
-  it, so the payload is split between the two responses and the split is
-  unspecified. The runtime neither duplicates nor drops chunks and raises
-  no typed error for it, unlike the native one-shot types -- the caller
-  owns the iterable.
+  returns. A plain iterable is single-consumer unless the caller synchronizes
+  access to it. Unlike the native one-shot types, the runtime does not
+  guard a shared user iterator or raise a typed reuse error. With concurrent
+  requests, use independent iterators or synchronize every advancement of
+  the shared iterator. A synchronized shared iterator splits its chunks
+  between the responses in unspecified proportions; without synchronization,
+  free-threaded CPython may duplicate or miss elements. The runtime cannot
+  guarantee the outcome of such unsupported concurrent reuse.
 - Interpreter/networking split: Rust owns I/O; at most
   `max_python_callbacks` handlers run concurrently; in-flight admission is
   held before the callback permit. Timeouts close the HTTP request but cannot

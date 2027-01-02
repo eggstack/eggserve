@@ -73,10 +73,12 @@ share mutable state must synchronize it themselves; `max_workers=1` restores
 serialization. The native one-shot types -- `RequestBody`,
 `BodyChunkIterator`, response bodies, and `Tunnel` -- remain single-consumer
 and raise the typed contention errors (see `docs/python-api.md`). A plain
-Python iterable handed to `Response.stream` has no such guard: two
-concurrent responses that share one iterator split the payload between them,
-and the runtime raises no typed error for it, so the caller owns the
-iterable. GIL-enabled behavior is unchanged.
+Python iterable handed to `Response.stream` has no such guard or typed
+reuse error. Use independent iterators per response or synchronize all
+advancements of a shared iterator. Synchronized sharing splits its chunks
+between the responses in unspecified proportions; unsynchronized sharing
+can duplicate or miss elements on free-threaded CPython. GIL-enabled
+behavior is unchanged.
 
 ## Source-familiar behavior
 
