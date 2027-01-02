@@ -313,6 +313,7 @@ impl ConnectionActivity {
 pub(crate) struct InFlightGuard {
     request_activity: RequestActivity,
     service_permit: Option<tokio::sync::OwnedSemaphorePermit>,
+    close_after_response: bool,
     finished: bool,
 }
 
@@ -321,8 +322,13 @@ impl InFlightGuard {
         Self {
             request_activity: activity.begin_request(),
             service_permit: None,
+            close_after_response: false,
             finished: false,
         }
+    }
+
+    pub(crate) fn record_tunnel_denial(&mut self, shared: &crate::tunnel::TunnelShared) {
+        self.close_after_response = shared.close_denial_requested();
     }
 
     /// Try to admit one service execution under the server-wide in-flight
@@ -379,6 +385,9 @@ impl InFlightGuard {
         mut disposition: LifecycleDisposition,
         provenance: super::response::ResponseProvenance,
     ) -> (hyper::Response<BoxBodyInner>, LifecycleDisposition) {
+        if self.close_after_response {
+            disposition = disposition.with_close_after_response();
+        }
         self.finished = true;
         self.service_permit.take();
         self.request_activity.request_finished();

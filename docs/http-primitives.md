@@ -169,8 +169,13 @@ otherwise; framing rejected, hop-by-hop stripped, 32 fields / 8 KiB bound;
 runtime — not the application — writes transition bytes, no raw socket) plus
 bounded single-owner `TunnelIo` (`AsyncRead + AsyncWrite`, 32 KiB duplex,
 `tokio::io::split` for explicit split, lifecycle-aware, no payload logged).
-Denial is ordinary HTTP (unused capability dropped). H1 preserves read-ahead
-bytes; H2/H3 respect flow control (stream-local, siblings survive); H3 generic
+Denial is ordinary HTTP (unused capability dropped). A service declining a
+validated H1 Upgrade may instead consume the capability with
+`close_after_denial()` and return a normal final HTTP response. EggServe
+normalizes the response as usual and closes the connection after its body
+finishes, rather than handing off a tunnel or reusing the connection. The
+service does not set `Connection` itself; this method is unavailable for
+CONNECT or extended CONNECT. H1 preserves read-ahead bytes on acceptance; H2/H3 respect flow control (stream-local, siblings survive); H3 generic
 `:protocol` (e.g. `websocket`) is blocked by `h3` 0.0.8 (only
 `webtransport`/`connect-udp` plus plain `CONNECT` supported). Tunnels hold a
 server-wide `max_active_tunnels` permit (default 64, 503 on exhaustion,

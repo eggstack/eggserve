@@ -251,7 +251,7 @@ async fn ignored_capability_is_ordinary_http() {
     let mut stream = tokio::net::TcpStream::connect(addr).await.unwrap();
     stream
         .write_all(
-            b"GET /chat HTTP/1.1\r\nHost: x\r\nConnection: upgrade\r\nUpgrade: eggserve-test\r\nConnection: close\r\n\r\n",
+            b"GET /chat HTTP/1.1\r\nHost: x\r\nConnection: upgrade\r\nUpgrade: eggserve-test\r\n\r\nGET /next HTTP/1.1\r\nHost: x\r\nConnection: close\r\n\r\n",
         )
         .await
         .unwrap();
@@ -260,6 +260,119 @@ async fn ignored_capability_is_ordinary_http() {
     let text = String::from_utf8_lossy(&buf);
     assert!(text.starts_with("HTTP/1.1 200 OK"), "got: {text}");
     assert!(text.ends_with("plain"), "got: {text}");
+    assert_eq!(text.matches("HTTP/1.1 200 OK").count(), 2, "got: {text}");
+
+    handle.shutdown();
+    handle.wait().await;
+}
+
+#[tokio::test]
+async fn explicit_h1_denial_finishes_stream_then_closes_without_dispatching_next_request() {
+    use bytes::Bytes;
+    use futures_util::StreamExt;
+    use std::sync::atomic::{AtomicUsize, Ordering};
+    use std::sync::Arc;
+    use std::time::Duration;
+
+    let gate = Arc::new(tokio::sync::Notify::new());
+    let dispatched = Arc::new(AtomicUsize::new(0));
+    let service = service_fn_with_tunnel({
+        let gate = gate.clone();
+        let dispatched = dispatched.clone();
+        move |req: Request, tunnel| {
+            let gate = gate.clone();
+            let dispatched = dispatched.clone();
+            async move {
+                dispatched.fetch_add(1, Ordering::SeqCst);
+                let Some(cap) = tunnel else {
+                    return Ok(Response::builder()
+                        .status(StatusCode::OK)
+                        .body(ResponseBody::Bytes(b"next".to_vec()))
+                        .unwrap());
+                };
+                cap.close_after_denial().unwrap();
+                if req.head().target().path_bytes() == b"/fail" {
+                    return Err(eggserve_server::ServiceError::internal("private failure"));
+                }
+                let stream = futures_util::stream::once(async { Ok(Bytes::from_static(b"first")) })
+                    .chain(futures_util::stream::once(async move {
+                        gate.notified().await;
+                        Ok(Bytes::from_static(b"second"))
+                    }));
+                Ok(Response::builder()
+                    .status(StatusCode::FORBIDDEN)
+                    .header("content-type", "text/plain")
+                    .unwrap()
+                    .header("set-cookie", "one=1")
+                    .unwrap()
+                    .header("set-cookie", "two=2")
+                    .unwrap()
+                    .header("connection", "keep-alive")
+                    .unwrap()
+                    .body(ResponseBody::Stream(
+                        eggserve_primitives::ResponseStream::new(stream),
+                    ))
+                    .unwrap())
+            }
+        }
+    });
+    let handle = Server::builder()
+        .bind("127.0.0.1:0".parse().unwrap())
+        .build()
+        .unwrap()
+        .start_with_service(service)
+        .await
+        .unwrap();
+
+    let mut peer = tokio::net::TcpStream::connect(handle.local_addr())
+        .await
+        .unwrap();
+    peer.write_all(b"GET /socket HTTP/1.1\r\nHost: x\r\nConnection: upgrade\r\nUpgrade: websocket\r\n\r\nGET /next HTTP/1.1\r\nHost: x\r\nConnection: close\r\n\r\n").await.unwrap();
+    let head = tokio::time::timeout(Duration::from_secs(3), read_handshake_head(&mut peer))
+        .await
+        .unwrap();
+    let head = String::from_utf8(head).unwrap().to_ascii_lowercase();
+    assert!(head.starts_with("http/1.1 403 forbidden"));
+    assert!(head.contains("connection: close"));
+    assert!(head.contains("transfer-encoding: chunked"));
+    assert!(head.contains("set-cookie: one=1") && head.contains("set-cookie: two=2"));
+    assert!(!head.contains("connection: keep-alive"));
+    let mut first = [0; 10];
+    tokio::time::timeout(Duration::from_secs(3), peer.read_exact(&mut first))
+        .await
+        .unwrap()
+        .unwrap();
+    assert_eq!(&first, b"5\r\nfirst\r\n");
+    assert_eq!(dispatched.load(Ordering::SeqCst), 1);
+    assert!(
+        tokio::time::timeout(Duration::from_millis(50), peer.read(&mut [0u8; 1]))
+            .await
+            .is_err()
+    );
+    gate.notify_one();
+    let mut rest = Vec::new();
+    tokio::time::timeout(Duration::from_secs(3), peer.read_to_end(&mut rest))
+        .await
+        .unwrap()
+        .unwrap();
+    assert_eq!(&rest, b"6\r\nsecond\r\n0\r\n\r\n");
+    assert_eq!(dispatched.load(Ordering::SeqCst), 1);
+
+    let mut failed = tokio::net::TcpStream::connect(handle.local_addr())
+        .await
+        .unwrap();
+    failed.write_all(b"GET /fail HTTP/1.1\r\nHost: x\r\nConnection: upgrade\r\nUpgrade: websocket\r\n\r\nGET /next HTTP/1.1\r\nHost: x\r\nConnection: close\r\n\r\n").await.unwrap();
+    let mut wire = Vec::new();
+    tokio::time::timeout(Duration::from_secs(3), failed.read_to_end(&mut wire))
+        .await
+        .unwrap()
+        .unwrap();
+    let wire = String::from_utf8_lossy(&wire);
+    assert!(wire.starts_with("HTTP/1.1 500"));
+    assert!(wire.to_ascii_lowercase().contains("connection: close"));
+    assert!(!wire.contains("private failure"));
+    assert_eq!(wire.matches("HTTP/1.1 ").count(), 1);
+    assert_eq!(dispatched.load(Ordering::SeqCst), 2);
 
     handle.shutdown();
     handle.wait().await;
