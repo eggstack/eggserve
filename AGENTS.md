@@ -95,9 +95,9 @@ push/tag/merge ever publishes.
 - Per-crate versions differ: the last published product patch line is
   (`server/static/h3/core 0.5.4`, `primitives/bin 0.2.6`, `eggnet-tls 0.2.7`,
   wheel `0.5.4`, published 2026-12-30) while the previous published line is
-  `0.5.3` plus wheel `0.5.3` (`eggnet-tls 0.2.6`). The product tree is the
-  published `0.5.4` line against the standalone `eggnet-tls 0.2.7`
-  (published 2026-12-29, Plan 349); check `crates/*/Cargo.toml`, never assume the
+  `0.5.3` plus wheel `0.5.3` (`eggnet-tls 0.2.6`). The unpublished candidate
+  is `0.5.5` product/wheel, `0.2.7` primitives/bin, `0.2.8` neutral TLS
+  and independent `eggnet-sign 0.1.0`; check `crates/*/Cargo.toml`, never assume the
   workspace version (it is `eggnet-tls`'s leaf line — the only inheritor of
   `[workspace.package]`; the wheel version is `eggserve-server`'s, Plan 339),
   and never describe a pending version as published. Never

@@ -178,7 +178,10 @@ Those eight pairs are classified parallel implementations with an enforced
 drift bound, not shared kernels. Static/path/filesystem types are facades over the
 `eggserve-static` authority (no second parser, resolver, planner, or MIME
 table; `src/fs`, `src/path`, and `src/mime.rs` are deleted and the
-topology gate rejects their return). The current tree is the published
+topology gate rejects their return). The unpublished source candidate is
+`eggserve-server`/`static`/`h3`/`core 0.5.5` / `primitives`/`bin 0.2.7` /
+`eggnet-tls 0.2.8` / wheel `0.5.5`; the independent `eggnet-sign 0.1.0`
+candidate has no product edge. The last published product line remains
 `eggserve-server`/`static`/`h3`/`core 0.5.4` / `primitives 0.2.6` /
 `bin 0.2.6` / `eggnet-tls 0.2.7` / wheel `0.5.4` patch line (Plan 349); the
 previous published line is `eggserve-server`/`static`/`h3`/`core 0.5.3` /

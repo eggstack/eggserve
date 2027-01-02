@@ -62,10 +62,14 @@ protect an already-completed upload.
 
 ## Maintainer procedure
 
-1. Synchronize/bump release versions in workspace `Cargo.toml`, Python crate
-   `Cargo.toml`, and `pyproject.toml` (all must agree). Keep the excluded
-   Python crate `[profile.dist]` exactly equal to the workspace profile;
-   `scripts/check-python-release-metadata.py` is the cheap preflight for both.
+1. Synchronize the product crate versions and first-party floors, including
+   the excluded Python crate `Cargo.toml` and `pyproject.toml`, which must
+   agree with the `eggserve-server` product version. The root workspace
+   package version belongs to the independently versioned neutral
+   `eggnet-tls` leaf. Refresh the root, excluded Python, and fuzz lockfiles
+   together. Keep the excluded Python crate `[profile.dist]` exactly equal
+   to the workspace profile; `scripts/check-python-release-metadata.py`
+   checks wheel metadata and profile alignment.
 2. Verify the working tree is clean and routine CI is green **on the
    release commit**. The release commit must be an ancestor of `main`: the
    release workflow's `preflight` job asserts this mechanically with
@@ -107,6 +111,49 @@ protect an already-completed upload.
 9. Confirm the publication job succeeds.
 10. Review post-publication binary-only smoke checks.
 11. Optionally create and push a repository tag.
+
+### Proposed 0.5.5 release candidate (unpublished)
+
+| Package | Intended version |
+|---|---|
+| `eggnet-tls` | `0.2.8` (independent leaf) |
+| `eggserve-primitives`, `eggserve-bin` | `0.2.7` |
+| `eggserve-server`, `eggserve-static`, `eggserve-h3`, `eggserve-core`, Python wheel | `0.5.5` |
+| `eggnet-sign` | `0.1.0` (separate initial leaf) |
+
+This additive patch candidate carries passive Core owner completion, explicit
+H1 Upgrade denial close, and the standardized category-5 TCP key-establishment
+API. See [TLS](tls.md) and [the changelog](../CHANGELOG.md) for the preserved
+defaults and the limits on authentication, CNSA and QUIC claims. The signer
+has no product dependency edge and is published independently.
+
+Before any upload, freeze a clean reviewed release commit, pass its routine
+and native qualification gates, and pass the local layered package gate:
+`bash scripts/verify-cargo-packages.sh --mode all`. For the initial
+signer leaf, qualify its exact package independently with
+`bash scripts/verify-eggnet-sign-package.sh`. Neither local gate uploads
+to a registry. The maintainer verifies the crates.io version is unused,
+then dry-runs and publishes the independently qualified signer as a
+separate operation if ready.
+
+For the product train, the maintainer publishes the qualified neutral
+TLS leaf first and verifies its actual registry version/checksum. The
+remaining dry-run and publication order is:
+
+1. `eggnet-tls 0.2.8`
+2. `eggserve-primitives 0.2.7`
+3. `eggserve-server 0.5.5`
+4. `eggserve-static 0.5.5`
+5. `eggserve-h3 0.5.5`
+6. `eggserve-core 0.5.5`
+7. `eggserve-bin 0.2.7`
+
+Verify each registry package and its source provenance before a dependent
+upload. Rust publication is independent of the PyPI release. The wheel
+uses the same reviewed commit, the no-publication rehearsal and all
+required native/ABI gates above, followed by the exact publication
+aggregate's free-threaded soak and protected approval. Update the
+publication record only after the registry artifacts actually exist.
 
 ### Stable Rust API version selection
 

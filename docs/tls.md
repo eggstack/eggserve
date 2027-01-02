@@ -72,10 +72,10 @@ a strict listener. Plain TLS/H3 behavior and existing support tiers are
 unchanged. For provider-preference versus strict policy, see the
 [eggnet-tls guide](../crates/eggnet-tls/README.md).
 
-### RFC 10024 category-5 TCP key establishment (unreleased source)
+### RFC 10024 category-5 TCP key establishment (0.5.5 release candidate)
 
-With `tls-pqc`, the unreleased source adds
-`eggserve_core::tls::require_category5_tcp_config(..., http2)` for a single
+With `tls-pqc`, the unpublished 0.5.5 candidate and `eggnet-tls 0.2.8`
+add `eggserve_core::tls::require_category5_tcp_config(..., http2)` for a single
 identity, and the validated builder supports
 `TlsServerConfig::builder().require_category5()` for SNI and reload.
 Select the profile before adding identities; use `.http2(false)` for an

@@ -341,7 +341,7 @@ dependencies = [
 
 [[package]]
 name = "eggnet-tls"
-version = "0.2.7"
+version = "0.2.8"
 dependencies = [
  "rcgen",
  "rustls",
@@ -352,7 +352,7 @@ dependencies = [
 
 [[package]]
 name = "eggserve-bin"
-version = "0.2.6"
+version = "0.2.7"
 dependencies = [
  "eggnet-tls",
  "eggserve-core",
@@ -369,7 +369,7 @@ dependencies = [
 
 [[package]]
 name = "eggserve-core"
-version = "0.5.4"
+version = "0.5.5"
 dependencies = [
  "bytes",
  "eggnet-tls",
@@ -402,7 +402,7 @@ dependencies = [
 
 [[package]]
 name = "eggserve-h3"
-version = "0.5.4"
+version = "0.5.5"
 dependencies = [
  "bytes",
  "eggnet-tls",
@@ -421,7 +421,7 @@ dependencies = [
 
 [[package]]
 name = "eggserve-primitives"
-version = "0.2.6"
+version = "0.2.7"
 dependencies = [
  "bytes",
  "futures-util",
@@ -432,7 +432,7 @@ dependencies = [
 
 [[package]]
 name = "eggserve-server"
-version = "0.5.4"
+version = "0.5.5"
 dependencies = [
  "axum",
  "bytes",
@@ -454,7 +454,7 @@ dependencies = [
 
 [[package]]
 name = "eggserve-static"
-version = "0.5.4"
+version = "0.5.5"
 dependencies = [
  "eggserve-primitives",
  "eggserve-server",

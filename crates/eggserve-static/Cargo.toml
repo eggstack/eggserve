@@ -1,6 +1,6 @@
 [package]
 name = "eggserve-static"
-version = "0.5.4"
+version = "0.5.5"
 edition.workspace = true
 license.workspace = true
 repository.workspace = true
@@ -18,8 +18,8 @@ workspace = true
 python-bindings-internal = []
 
 [dependencies]
-eggserve-primitives = { path = "../eggserve-primitives", version = "0.2.6" }
-eggserve-server = { path = "../eggserve-server", version = "0.5.4" }
+eggserve-primitives = { path = "../eggserve-primitives", version = "0.2.7" }
+eggserve-server = { path = "../eggserve-server", version = "0.5.5" }
 httpdate = { workspace = true }
 phf = { version = "0.14", features = ["macros"] }
 
