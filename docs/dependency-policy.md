@@ -226,9 +226,10 @@ the patched line:
 - **Published-leaf floors are part of the release contract (Plan 338).**
   `eggnet-tls` was never published past `0.2.0` while the workspace carried
   `0.2.5`, and `0.2.0` predates the bounded identity-PEM read. The dependents
-  therefore require the leaf's current published version (now
-  `eggnet-tls = "0.2.7"`; `"0.2.6"` when Plan 338 shipped): as with
-  `rustls`, the refusal to accept an older release *is* the floor, and
+  therefore require the version that supplies their supported API
+  (`eggnet-tls = "0.2.7"` for the last published product line;
+  `"0.2.8"` for the unpublished 0.5.5 candidate): as with `rustls`,
+  the refusal to accept an older release *is* the floor, and
   `cargo publish` fails closed until that version exists.
 - **Sibling repositories still declare bare rustls floors (Plan 222
   follow-up).** Eggress (`rustls = "0.23"`) and eggfetch-core
@@ -243,15 +244,17 @@ the patched line:
 - **The ordinary TLS stack remains rustls/ring-only.** `native-tls` and
   `openssl-sys` are banned in `deny.toml`. The explicit experimental hybrid
   profiles (`eggserve-core/tls-pqc`, `eggserve-h3/pqc`) instead opt into
-  AWS-LC through `eggnet-tls` 0.2.7; only H3 additionally enables Quinn's
-  AWS-LC adapter. Plain `tls` / `http3` builds and the stock CLI/Python
+  AWS-LC through the neutral TLS leaf (published 0.2.7, candidate 0.2.8);
+  only H3 additionally enables Quinn's AWS-LC adapter. Plain `tls` / `http3` builds and the stock CLI/Python
   frontends retain their existing choices. Verify the ordinary production
   graph with `cargo tree -e no-dev -p eggserve-bin --features tls`.
 - **Ring deprecation is scoped to the existing explicit provider.** The
   legacy ring constructor remains deliberately selected, with a narrow
   deprecation allowance, while the new hybrid adapter uses the shared
-  strict policy (TLS 1.3 X25519MLKEM768, no resumption/early data). This is
-  an experimental embedding capability, not a product-default, tier, or
+  strict policy (TLS 1.3 X25519MLKEM768, no resumption/early data). The
+  unpublished 0.2.8 leaf also supports the strict P384MLKEM1024/
+  AES-256-GCM/SHA-384 TCP key-establishment profile. These are
+  experimental embedding capabilities, not a product-default, tier, or
   post-quantum certificate-authentication promotion.
 
 ## Resolved lockfile baseline (Plan 325, 2026-11-17)

@@ -485,7 +485,21 @@ async fn tls_and_plaintext_same_service_dispatch_path() {
 #[cfg(feature = "tls-pqc")]
 #[tokio::test]
 async fn strict_hybrid_tcp_serves_http_and_refuses_classical_only() {
-    use eggserve_core::tls::{pqc, require_hybrid_tcp_config, ClientAuthMode};
+    strict_tcp_serves_http(false).await;
+}
+
+#[cfg(feature = "tls-pqc")]
+#[tokio::test]
+async fn strict_category5_tcp_serves_http_and_refuses_768_only() {
+    strict_tcp_serves_http(true).await;
+}
+
+#[cfg(feature = "tls-pqc")]
+async fn strict_tcp_serves_http(category5: bool) {
+    use eggserve_core::tls::{
+        pqc, require_category5_tcp_config, require_hybrid_tcp_config, ClientAuthMode,
+    };
+
     use rustls::pki_types::{CertificateDer, ServerName};
     use rustls::{NamedGroup, ProtocolVersion};
     use tokio::net::TcpStream;
@@ -499,7 +513,26 @@ async fn strict_hybrid_tcp_serves_http_and_refuses_classical_only() {
     let cert: CertificateDer<'static> = params.self_signed(&key_pair).unwrap().into();
     let mut roots = rustls::RootCertStore::empty();
     roots.add(cert.clone()).unwrap();
-    let tls = require_hybrid_tcp_config(
+    let configure = if category5 {
+        require_category5_tcp_config
+    } else {
+        require_hybrid_tcp_config
+    };
+    if category5 && !cfg!(feature = "http2") {
+        assert!(matches!(
+            configure(
+                vec![cert.clone()],
+                PrivatePkcs8KeyDer::from(key_pair.serialize_der()).into(),
+                ClientAuthMode::Disabled,
+                &[],
+                vec![],
+                true,
+            ),
+            Err(eggserve_core::tls::TlsError::InvalidTransportConfig(reason))
+                if reason == "HTTP/2 requires the EggServe http2 feature"
+        ));
+    }
+    let tls = configure(
         vec![cert],
         PrivatePkcs8KeyDer::from(key_pair.serialize_der()).into(),
         ClientAuthMode::Disabled,
@@ -523,7 +556,11 @@ async fn strict_hybrid_tcp_serves_http_and_refuses_classical_only() {
     let addr = handle.local_addr();
     let budget = Duration::from_secs(10);
 
-    let mut client = pqc::require_hybrid_client_config(roots.clone(), None).unwrap();
+    let mut client = if category5 {
+        pqc::require_category5_client_config(roots.clone(), None).unwrap()
+    } else {
+        pqc::require_hybrid_client_config(roots.clone(), None).unwrap()
+    };
     client.alpn_protocols = vec![b"http/1.1".to_vec()];
     let connector = TlsConnector::from(Arc::new(client));
     let mut tls = tokio::time::timeout(budget, async {
@@ -545,8 +582,18 @@ async fn strict_hybrid_tcp_serves_http_and_refuses_classical_only() {
     assert_eq!(negotiated.alpn_protocol(), Some(b"http/1.1".as_slice()));
     assert_eq!(
         negotiated.negotiated_key_exchange_group().unwrap().name(),
-        NamedGroup::X25519MLKEM768,
+        if category5 {
+            NamedGroup::secp384r1MLKEM1024
+        } else {
+            NamedGroup::X25519MLKEM768
+        },
     );
+    if category5 {
+        assert_eq!(
+            negotiated.negotiated_cipher_suite().unwrap().suite(),
+            rustls::CipherSuite::TLS13_AES_256_GCM_SHA384
+        );
+    }
     let mut response = Vec::new();
     tokio::time::timeout(budget, async {
         tls.write_all(GET_REQUEST.as_bytes()).await.unwrap();
@@ -557,19 +604,23 @@ async fn strict_hybrid_tcp_serves_http_and_refuses_classical_only() {
     assert!(response.starts_with(b"HTTP/1.1 200 "));
     assert!(response.ends_with(b"\r\n\r\nok"));
 
-    #[allow(deprecated)]
-    let mut classical = rustls::crypto::ring::default_provider();
-    classical
-        .kx_groups
-        .retain(|group| group.name() == NamedGroup::X25519);
-    assert_eq!(classical.kx_groups.len(), 1);
-    let classical = rustls::ClientConfig::builder_with_provider(Arc::new(classical))
-        .with_protocol_versions(&[&rustls::version::TLS13])
-        .unwrap()
-        .with_root_certificates(roots)
-        .with_no_client_auth();
+    let incompatible = if category5 {
+        pqc::require_hybrid_client_config(roots, None).unwrap()
+    } else {
+        #[allow(deprecated)]
+        let mut classical = rustls::crypto::ring::default_provider();
+        classical
+            .kx_groups
+            .retain(|group| group.name() == NamedGroup::X25519);
+        assert_eq!(classical.kx_groups.len(), 1);
+        rustls::ClientConfig::builder_with_provider(Arc::new(classical))
+            .with_protocol_versions(&[&rustls::version::TLS13])
+            .unwrap()
+            .with_root_certificates(roots)
+            .with_no_client_auth()
+    };
     let rejected = tokio::time::timeout(budget, async {
-        TlsConnector::from(Arc::new(classical))
+        TlsConnector::from(Arc::new(incompatible))
             .connect(
                 ServerName::try_from("localhost").unwrap(),
                 TcpStream::connect(addr).await.unwrap(),
@@ -577,8 +628,11 @@ async fn strict_hybrid_tcp_serves_http_and_refuses_classical_only() {
             .await
     })
     .await
-    .expect("classical-only handshake must terminate rather than time out");
-    assert!(rejected.is_err(), "classical-only TLS must not be accepted");
+    .expect("incompatible-only handshake must terminate rather than time out");
+    assert!(
+        rejected.is_err(),
+        "incompatible-only TLS must not be accepted"
+    );
 
     handle.shutdown();
     let _ = tokio::time::timeout(budget, handle.wait())
@@ -589,20 +643,35 @@ async fn strict_hybrid_tcp_serves_http_and_refuses_classical_only() {
 #[cfg(feature = "tls-pqc")]
 #[tokio::test]
 async fn actual_tls_listener_rotates_strict_sni_identity_without_downgrade() {
+    strict_sni_rotation(false).await;
+}
+
+#[cfg(feature = "tls-pqc")]
+#[tokio::test]
+async fn actual_tls_listener_rotates_category5_sni_identity_without_downgrade() {
+    strict_sni_rotation(true).await;
+}
+
+#[cfg(feature = "tls-pqc")]
+async fn strict_sni_rotation(category5: bool) {
     use eggserve_core::tls::{pqc, TlsReloadHandle, TlsServerConfig};
     use rustls::pki_types::{CertificateDer, ServerName};
     use rustls::{NamedGroup, RootCertStore};
     use tokio::net::TcpStream;
     use tokio_rustls::TlsConnector;
 
-    fn fixture(strict: bool) -> (CertificateDer<'static>, TlsServerConfig) {
+    // None denotes the unchanged classical policy; Some(false) is 768,
+    // Some(true) is category-5. Reuse the same real listener/rotation fixture.
+    fn fixture(category5: Option<bool>) -> (CertificateDer<'static>, TlsServerConfig) {
         let pair = rcgen::KeyPair::generate().unwrap();
         let params = rcgen::CertificateParams::new(vec!["localhost".into()]).unwrap();
         let cert: CertificateDer<'static> = params.self_signed(&pair).unwrap().into();
         let mut builder = TlsServerConfig::builder().http2(false);
-        if strict {
-            builder = builder.require_hybrid();
-        }
+        builder = match category5 {
+            Some(true) => builder.require_category5(),
+            Some(false) => builder.require_hybrid(),
+            None => builder,
+        };
         let snapshot = builder
             .add_identity(
                 "localhost",
@@ -617,9 +686,10 @@ async fn actual_tls_listener_rotates_strict_sni_identity_without_downgrade() {
 
     tokio::time::timeout(Duration::from_secs(15), async {
         init_tls();
-        let (old_cert, old) = fixture(true);
-        let (new_cert, new) = fixture(true);
-        let (_, classical) = fixture(false);
+        let (old_cert, old) = fixture(Some(category5));
+        let (new_cert, new) = fixture(Some(category5));
+        let (_, classical) = fixture(None);
+        let (_, other_strict) = fixture(Some(!category5));
         let reload = TlsReloadHandle::from_tls_server_config(&old);
         let tmp = TempDir::new().unwrap();
         let runtime = RuntimeConfig::builder()
@@ -638,9 +708,15 @@ async fn actual_tls_listener_rotates_strict_sni_identity_without_downgrade() {
         let mut roots = RootCertStore::empty();
         roots.add(old_cert.clone()).unwrap();
         roots.add(new_cert.clone()).unwrap();
-        let connector = TlsConnector::from(Arc::new(
-            pqc::require_hybrid_client_config(roots, None).unwrap(),
-        ));
+        let mut client = if category5 {
+            pqc::require_category5_client_config(roots, None).unwrap()
+        } else {
+            pqc::require_hybrid_client_config(roots, None).unwrap()
+        };
+        if category5 {
+            client.alpn_protocols = vec![b"http/1.1".to_vec()];
+        }
+        let connector = TlsConnector::from(Arc::new(client));
         let connect = || async {
             connector
                 .connect(
@@ -652,6 +728,7 @@ async fn actual_tls_listener_rotates_strict_sni_identity_without_downgrade() {
         };
         let mut before = connect().await;
         assert!(reload.try_replace_tls_server_config(&classical).is_err());
+        assert!(reload.try_replace_tls_server_config(&other_strict).is_err());
         reload.replace(classical.into_server_config());
         let unchanged = connect().await;
         assert_eq!(
@@ -663,6 +740,7 @@ async fn actual_tls_listener_rotates_strict_sni_identity_without_downgrade() {
         let mut after = connect().await;
         assert_eq!(after.get_ref().1.peer_certificates().unwrap()[0], new_cert);
         assert!(server.replace_tls_server_config(&classical).is_err());
+        assert!(server.replace_tls_server_config(&other_strict).is_err());
         assert!(server
             .replace_tls_config(classical.into_server_config())
             .is_err());
@@ -678,8 +756,23 @@ async fn actual_tls_listener_rotates_strict_sni_identity_without_downgrade() {
             assert_eq!(state.peer_certificates().unwrap()[0], cert);
             assert_eq!(
                 state.negotiated_key_exchange_group().unwrap().name(),
-                NamedGroup::X25519MLKEM768
+                if category5 {
+                    NamedGroup::secp384r1MLKEM1024
+                } else {
+                    NamedGroup::X25519MLKEM768
+                }
             );
+            if category5 {
+                assert_eq!(
+                    state.protocol_version(),
+                    Some(rustls::ProtocolVersion::TLSv1_3)
+                );
+                assert_eq!(state.alpn_protocol(), Some(b"http/1.1".as_slice()));
+                assert_eq!(
+                    state.negotiated_cipher_suite().unwrap().suite(),
+                    rustls::CipherSuite::TLS13_AES_256_GCM_SHA384
+                );
+            }
             stream.write_all(GET_REQUEST.as_bytes()).await.unwrap();
             let mut bytes = Vec::new();
             let _ = stream.read_to_end(&mut bytes).await;

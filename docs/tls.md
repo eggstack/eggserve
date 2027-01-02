@@ -64,13 +64,37 @@ does not require hybrid negotiation, and there is no CLI or Python PQC switch.
   no application 0-RTT, and no live SNI reload. The ordinary core
   `http3` feature and PEM-path loader do not automatically select it.
 
-All strict constructors require TLS 1.3 with X25519MLKEM768 and disable
-resumption and early data. They retain certificate authentication and the
+The published 0.5.4 hybrid constructors require TLS 1.3 with
+X25519MLKEM768 and disable resumption and early data. They retain certificate authentication and the
 configured trust policy; they do not provide post-quantum signatures, FIPS
 validation, or CNSA 2.0 compliance. Classical-only peers cannot connect to
 a strict listener. Plain TLS/H3 behavior and existing support tiers are
 unchanged. For provider-preference versus strict policy, see the
 [eggnet-tls guide](../crates/eggnet-tls/README.md).
+
+### RFC 10024 category-5 TCP key establishment (0.5.5 release candidate)
+
+With `tls-pqc`, the unpublished 0.5.5 candidate and `eggnet-tls 0.2.8`
+add `eggserve_core::tls::require_category5_tcp_config(..., http2)` for a single
+identity, and the validated builder supports
+`TlsServerConfig::builder().require_category5()` for SNI and reload.
+Select the profile before adding identities; use `.http2(false)` for an
+HTTP/1.1-only endpoint. For HTTP/2, the separate `http2` feature and runtime
+H2 configuration are required as with the X25519MLKEM768 adapter.
+
+The profile requires TLS 1.3, P384MLKEM1024 (RFC 10024) and
+TLS_AES_256_GCM_SHA384. It disables resumption and early data. Use
+`TlsReloadHandle::from_tls_server_config` and
+`ServerHandle::replace_tls_server_config` to rotate a validated snapshot;
+a category-5 handle cannot be replaced by a classical or 768-policy
+snapshot or through the raw replacement API. The existing 768-policy
+adapter and ordinary TLS defaults are unchanged.
+
+Category 5 refers to the ML-KEM component of key establishment. Certificate
+signatures and trust still follow the configured certificate policy; this
+does not establish category-5 authentication, full CNSA compliance, FIPS
+validation, or a category-5 HTTP/3/QUIC profile. It does not add a CLI or
+Python PQC switch and is not in the published 0.5.4 artifacts.
 
 ## CLI usage (single identity)
 

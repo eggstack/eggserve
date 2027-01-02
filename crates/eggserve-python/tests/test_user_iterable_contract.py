@@ -1,15 +1,11 @@
-"""Plan 337 work package C: the user-iterable single-consumer rule.
+"""Concurrent response iteration is the caller's synchronization boundary.
 
-``Response.stream`` accepts a plain Python iterable. The native one-shot
-types raise a typed error when they are reused concurrently, but a plain
-iterable has no such guard: two producers that share one iterator advance it
-together and the payload is split between the two responses. The runtime
-neither duplicates nor drops chunks and it raises nothing -- the caller owns
-the iterable. This suite records that behaviour so the documentation cannot
-drift into promising a guard that does not exist.
+Plain Python iterators are not guarded by the native one-shot ownership checks.
+Synchronized iteration must preserve each chunk across the two responses.
 """
 
 import http.client
+import sys
 import threading
 import unittest
 
@@ -48,24 +44,39 @@ def _request(addr, path="/"):
 
 
 class _SharedUserIterableTests(unittest.TestCase):
-    def test_shared_iterable_is_split_between_two_responses(self):
-        """One iterator, two concurrent responses: split, not duplicated.
-
-        This is caller error and the runtime does not hide it: it also does
-        not invent a typed error for it. The observable contract is that
-        every chunk reaches exactly one of the two responses.
-        """
+    def test_synchronized_shared_iterable_is_split_between_two_responses(self):
+        """Caller-synchronized iteration preserves every chunk exactly once."""
         markers = [b"AAAA", b"BBBB", b"CCCC", b"DDDD"]
-        shared = iter(markers)
+
+        class LockedIterator:
+            def __init__(self):
+                self.iterator = iter(markers)
+                self.lock = threading.Lock()
+
+            def __iter__(self):
+                return self
+
+            def __next__(self):
+                with self.lock:
+                    return next(self.iterator)
+
+        self._assert_shared_iterable_split(markers, LockedIterator())
+
+    @unittest.skipUnless(
+        getattr(sys, "_is_gil_enabled", lambda: True)(),
+        "an unsynchronized shared list iterator is not safe without the GIL",
+    )
+    def test_gil_serialized_shared_list_iterator(self):
+        """Retain the ordinary CPython list-iterator behavior regression."""
+        markers = [b"AAAA", b"BBBB", b"CCCC", b"DDDD"]
+        self._assert_shared_iterable_split(markers, iter(markers))
+
+    def _assert_shared_iterable_split(self, markers, shared):
         both_in_handler = threading.Barrier(2, timeout=5)
 
         def handler(request):
-            # Both requests are inside the handler at the same time, so the
-            # two producers really do advance one iterator.
-            try:
-                both_in_handler.wait()
-            except threading.BrokenBarrierError:
-                pass
+            # Start both responses from concurrently admitted handlers.
+            both_in_handler.wait()
             return Response.stream(200, shared)
 
         server = _start(handler, max_python_callbacks=16)

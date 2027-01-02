@@ -7,12 +7,18 @@ runtime or own sockets, HTTP, or QUIC.
 
 ## Dependencies
 
+This source is the unpublished 0.2.8 release candidate. After 0.2.8 is
+published, use:
+
 ```toml
 [dependencies]
-eggnet-tls = "0.2.7"
+eggnet-tls = "0.2.8"
 # To use the explicit AWS-LC hybrid key-exchange policy:
-# eggnet-tls = { version = "0.2.7", features = ["pqc"] }
+# eggnet-tls = { version = "0.2.8", features = ["pqc"] }
 ```
+
+The earlier published 0.2.7 package remains available but does not
+contain the category-5 APIs below.
 
 - Rust 1.89 MSRV; Rustls 0.23.49 or later in the 0.23 series.
 - No default Cargo features. Existing ring-backed configurations are unchanged.
@@ -40,7 +46,7 @@ eggnet-tls = "0.2.7"
   replacement methods ignore rejected updates. Use the fallible methods
   when the caller needs confirmation of a rotation.
 
-- The source tree provides `pqc::require_category5_client_config`,
+- The 0.2.8 candidate provides `pqc::require_category5_client_config`,
   `pqc::require_category5_server_config` and
   `TlsServerConfig::builder().require_category5()`. They require the RFC
   10024 P384MLKEM1024 group and TLS_AES_256_GCM_SHA384 with TLS 1.3.

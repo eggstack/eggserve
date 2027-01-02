@@ -1,5 +1,43 @@
 # Changelog
 
+## 0.5.5 — release candidate (unpublished)
+
+The proposed Rust line is `eggserve-server`/`static`/`h3`/`core 0.5.5`,
+`primitives`/`bin 0.2.7`, and the Python wheel `0.5.5`. The independent
+`eggnet-tls 0.2.8` leaf must be published before its dependent product
+crates; their declared minimum is `0.2.8`. The initial
+`eggnet-sign 0.1.0` leaf is a separate publication candidate, not an
+EggServe product dependency. These versions are not yet available from
+crates.io or PyPI.
+
+- **Passive server completion.** Core embedding callers can observe the
+  owner with `ServerHandle::wait_passive(&mut self)` without requesting
+  shutdown. Cancelling the wait keeps completion owned by the caller;
+  unexpected task termination returns an error. The consuming `wait()`
+  still requests graceful shutdown, and forced shutdown includes the
+  owner join in its deadline.
+- **Explicit HTTP/1.1 Upgrade denial close.** A service can use
+  `TunnelCapability::close_after_denial()` and return an ordinary final
+  HTTP response; the runtime closes after completing that response,
+  without accepting a tunnel or reusing the connection. Dropping the
+  capability retains the ordinary HTTP denial behavior.
+- **Standardized category-5 key establishment over TCP.**
+  `eggnet-tls 0.2.8` adds RFC 10024 P384MLKEM1024 and
+  TLS_AES_256_GCM_SHA384 strict TLS 1.3 constructors and validated
+  snapshots. The Core `tls-pqc` adapter selects HTTP ALPN, and validated
+  SNI reload pins the selected profile. Resumption and early data remain
+  disabled. The minimum Rustls version is now 0.23.49; the Rust MSRV
+  remains 1.89. The existing X25519MLKEM768 profile and ordinary
+  ring-backed TLS/CLI/Python defaults remain unchanged. Conventional
+  certificate authentication is unchanged; this is not full CNSA
+  compliance, FIPS validation, category-5 signature authentication or
+  category-5 QUIC/H3 qualification.
+- **Independent application signatures.** `eggnet-sign 0.1.0` supplies
+  opt-in ML-DSA-65/87 application-frame signing and explicit policy
+  verification, separate from TLS, artifact format migration and trust
+  lifecycle. It has no new classical signing API and does not enter any
+  EggServe product graph.
+
 ## 0.5.4 — published 2026-12-30 (Plans 346–349)
 
 Published on 2026-12-30 by Plan 349 from tag `v0.5.4`. The Rust line is

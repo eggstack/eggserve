@@ -372,7 +372,10 @@ into a cloneable `ServerControl` (shutdown/observability, safe to retain)
 and a single-owner `ServerCompletion` whose `wait(&mut self)` is
 cancellation-safe (borrowed future: `select!` over it and await again);
 legacy `wait(self)` remains source-compatible and discards terminal detail.
-(The core compatibility `ServerHandle` keeps `ready()`/`force_shutdown`/`wait(mut self)`; it has no `into_parts`.)
+The Core compatibility `ServerHandle` keeps `ready()`/`force_shutdown`/
+`wait(mut self)` (active graceful shutdown), and the 0.5.5 candidate adds
+`wait_passive(&mut self)` for cancellation-safe passive owner completion.
+It has no `into_parts`.
 `connection_total_timeout == Duration::ZERO` opts out of only the hard
 total connection lifetime; the default stays 60s and independent
 request/idle/write/admission/shutdown limits remain active.

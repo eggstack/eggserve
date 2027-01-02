@@ -56,3 +56,31 @@ pub fn require_hybrid_tcp_config(
     config.alpn_protocols = http_alpn_protocols(http2);
     Ok(std::sync::Arc::new(config))
 }
+
+/// Build a single-identity TCP TLS configuration requiring RFC 10024
+/// P384MLKEM1024 and TLS_AES_256_GCM_SHA384, with EggServe's HTTP ALPN.
+/// Pass the result to `RuntimeConfig::builder().tls_config(...)`.
+/// This constrains key establishment, not certificate signatures, and
+/// does not imply full CNSA compliance or qualify QUIC.
+/// # Errors
+/// Returns an error if HTTP/2 isn't compiled in but was requested, or if
+/// the identity, client trust material, or strict provider is invalid.
+#[cfg(feature = "tls-pqc")]
+pub fn require_category5_tcp_config(
+    chain: Vec<rustls::pki_types::CertificateDer<'static>>,
+    key: rustls::pki_types::PrivateKeyDer<'static>,
+    client_auth: ClientAuthMode,
+    client_roots: &[rustls::pki_types::CertificateDer<'static>],
+    client_crls: Vec<rustls::pki_types::CertificateRevocationListDer<'static>>,
+    http2: bool,
+) -> Result<std::sync::Arc<rustls::ServerConfig>, TlsError> {
+    if http2 && !cfg!(feature = "http2") {
+        return Err(TlsError::InvalidTransportConfig(
+            "HTTP/2 requires the EggServe http2 feature".into(),
+        ));
+    }
+    let mut config =
+        pqc::require_category5_server_config(chain, key, client_auth, client_roots, client_crls)?;
+    config.alpn_protocols = http_alpn_protocols(http2);
+    Ok(std::sync::Arc::new(config))
+}
