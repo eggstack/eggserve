@@ -101,7 +101,7 @@
 use std::fmt;
 use std::future::Future;
 use std::pin::Pin;
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicU8, Ordering};
 use std::sync::Arc;
 
 use eggserve_primitives::canonical::{Response, ResponseBody, StatusCode};
@@ -113,41 +113,54 @@ pub use eggserve_primitives::tunnel::{
     MAX_TUNNEL_PROTOCOL_BYTES, TUNNEL_IO_BUFFER_BYTES,
 };
 
-/// Shared one-shot state (commitment + acceptance), cloned between the
-/// pipeline's pre-service snapshot and the service-owned capability.
-///
-/// Runtime-internal: pipelines construct and commit this; services never
-/// touch it (they consume the capability via `accept`).
+const COMMITTED: u8 = 1;
+const ACCEPTED: u8 = 2;
+const CLOSE_DENIAL: u8 = 4;
+
+/// Shared one-shot decision and final commitment state.
 #[derive(Debug)]
 pub struct TunnelShared {
-    committed: AtomicBool,
-    accepted: AtomicBool,
+    state: AtomicU8,
 }
 
 impl TunnelShared {
-    /// Create uncommitted, unaccepted shared state (runtime only).
+    /// Create uncommitted, undecided shared state (runtime only).
     pub fn new() -> Self {
         Self {
-            committed: AtomicBool::new(false),
-            accepted: AtomicBool::new(false),
+            state: AtomicU8::new(0),
         }
     }
+
     /// Mark final response commitment (runtime only).
     pub fn mark_committed(&self) {
-        self.committed.store(true, Ordering::Release);
+        self.state.fetch_or(COMMITTED, Ordering::AcqRel);
     }
 
     /// Returns `true` after final response commitment.
     pub fn is_committed(&self) -> bool {
-        self.committed.load(Ordering::Acquire)
+        self.state.load(Ordering::Acquire) & COMMITTED != 0
     }
-    /// Claim acceptance exactly once; `false` when already accepted.
-    /// Runtime-internal (called by `accept`).
+
+    fn claim(&self, decision: u8) -> Result<(), TunnelError> {
+        match self
+            .state
+            .compare_exchange(0, decision, Ordering::AcqRel, Ordering::Acquire)
+        {
+            Ok(_) => Ok(()),
+            Err(state) if state & COMMITTED != 0 => Err(TunnelError::AfterCommit),
+            Err(_) => Err(TunnelError::AlreadyAccepted),
+        }
+    }
+
+    /// Claim acceptance exactly once; `false` when already decided or committed.
+    /// Runtime-internal (called by acceptance).
     #[doc(hidden)]
     pub fn try_accept(&self) -> bool {
-        self.accepted
-            .compare_exchange(false, true, Ordering::AcqRel, Ordering::Acquire)
-            .is_ok()
+        self.claim(ACCEPTED).is_ok()
+    }
+
+    pub(crate) fn close_denial_requested(&self) -> bool {
+        self.state.load(Ordering::Acquire) & CLOSE_DENIAL != 0
     }
 }
 
@@ -307,24 +320,38 @@ impl TunnelCapability {
         // unclaimed so the error (not a spurious `AlreadyAccepted`) is
         // observable on retry.
         let response = build_handshake_response(&self.request, headers)?;
-        if !self.shared.try_accept() {
-            return Err(TunnelError::AlreadyAccepted);
-        }
         let boxed: TunnelHandlerBox = Box::new(move |io| Box::pin(handler(io)));
-        let acceptance = TunnelAcceptance {
+        let mut slot = self
+            .sidecar
+            .lock()
+            .map_err(|_| TunnelError::AlreadyAccepted)?;
+        // Stage under the same sidecar lock the pipeline reads after commitment.
+        self.shared.claim(ACCEPTED)?;
+        *slot = Some(TunnelAcceptance {
             handler: boxed,
             upgrade: self.upgrade,
             kind: self.request.kind(),
-        };
-        // Stage exactly once; a poisoned mutex means the pipeline cannot
-        // observe acceptance — fail safe without sending a handshake.
-        match self.sidecar.lock() {
-            Ok(mut slot) => {
-                *slot = Some(acceptance);
-            }
-            Err(_) => return Err(TunnelError::AlreadyAccepted),
-        }
+        });
         Ok(response)
+    }
+
+    /// Decline a validated HTTP/1 Upgrade and close after the ordinary final
+    /// response. Return a normal response from the service; its body and
+    /// headers use the usual normalization and write deadlines.
+    ///
+    /// This consumes the capability without accepting or exposing any tunnel.
+    /// The runtime owns the connection close after the response, including
+    /// streamed responses. Dropping the capability without this method retains
+    /// ordinary HTTP reuse semantics. CONNECT and extended CONNECT are not
+    /// supported by this method. It does not cancel delivery of the response.
+    ///
+    /// Returns `NoCapability` for unsupported intent, `AlreadyAccepted` if
+    /// already decided, or `AfterCommit` after final commitment.
+    pub fn close_after_denial(self) -> Result<(), TunnelError> {
+        if self.request.kind() != TunnelKind::Http1Upgrade || self.request.protocol().is_none() {
+            return Err(TunnelError::NoCapability);
+        }
+        self.shared.claim(CLOSE_DENIAL)
     }
 }
 
@@ -902,12 +929,69 @@ mod tests {
             .unwrap();
         // A second capability sharing the same commitment state cannot
         // accept again (deterministic AlreadyAccepted, not a second task).
-        let second =
-            TunnelCapability::new(req, None, shared, Arc::new(std::sync::Mutex::new(None)));
+        let second = TunnelCapability::new(
+            req.clone(),
+            None,
+            shared.clone(),
+            Arc::new(std::sync::Mutex::new(None)),
+        );
         let err = second
             .accept(HeaderBlock::new(), |_io| async move {})
             .unwrap_err();
         assert_eq!(err, TunnelError::AlreadyAccepted);
+        let denial = TunnelCapability::new(req, None, shared, sidecar);
+        assert_eq!(
+            denial.close_after_denial(),
+            Err(TunnelError::AlreadyAccepted)
+        );
+    }
+
+    #[test]
+    fn denial_and_acceptance_are_exclusive_and_commit_is_final() {
+        let upgrade = TunnelRequest::new(
+            TunnelKind::Http1Upgrade,
+            Some(ProtocolName::new("websocket").unwrap()),
+            None,
+        );
+        let shared = Arc::new(TunnelShared::new());
+        let sidecar = Arc::new(std::sync::Mutex::new(None));
+        let cap = || TunnelCapability::new(upgrade.clone(), None, shared.clone(), sidecar.clone());
+        cap().close_after_denial().unwrap();
+        assert!(shared.close_denial_requested());
+        assert_eq!(
+            cap().accept(HeaderBlock::new(), |_| async {}).unwrap_err(),
+            TunnelError::AlreadyAccepted
+        );
+        assert!(sidecar.lock().unwrap().is_none());
+        shared.mark_committed();
+        assert_eq!(cap().close_after_denial(), Err(TunnelError::AfterCommit));
+
+        for kind in [TunnelKind::Connect, TunnelKind::ExtendedConnect] {
+            let shared = Arc::new(TunnelShared::new());
+            let request = TunnelRequest::new(kind, None, None);
+            let cap = TunnelCapability::new(request, None, shared.clone(), sidecar.clone());
+            assert_eq!(cap.close_after_denial(), Err(TunnelError::NoCapability));
+            assert!(!shared.close_denial_requested());
+        }
+
+        // Claim and commitment have one linearization point. An explicit
+        // rejection can only win before final commitment.
+        let shared = Arc::new(TunnelShared::new());
+        let barrier = Arc::new(std::sync::Barrier::new(2));
+        let other = Arc::clone(&shared);
+        let ready = Arc::clone(&barrier);
+        let thread = std::thread::spawn(move || {
+            ready.wait();
+            other.mark_committed();
+        });
+        barrier.wait();
+        let result = shared.claim(CLOSE_DENIAL);
+        thread.join().unwrap();
+        assert!(shared.is_committed());
+        assert_eq!(shared.close_denial_requested(), result.is_ok());
+        if let Err(error) = result {
+            assert_eq!(error, TunnelError::AfterCommit);
+        }
     }
 
     #[tokio::test]

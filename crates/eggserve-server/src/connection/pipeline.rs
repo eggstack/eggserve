@@ -357,6 +357,7 @@ where
     }
     if let Some(ref shared) = tunnel_shared {
         shared.mark_committed();
+        guard.record_tunnel_denial(shared);
     }
     match result {
         Ok(Ok(mut canonical)) => {

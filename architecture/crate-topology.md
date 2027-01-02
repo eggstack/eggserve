@@ -296,23 +296,39 @@ gate. The normalization is:
    `eggserve_primitives::` and core's `crate::primitives::` / `crate::policy::`,
    `SRV::` for `eggserve_server::`, the direct copy's `crate::`, and core's
    `crate::server::` / `crate::ops::` / `crate::response::`;
-4. compare the resulting line sequences.
+4. compare the resulting line sequences by maximum exact in-order matching
+   (longest common subsequence), using a bounded dynamic-programming row.
 
-Two metrics are recorded per pair: `similarity` (the matched-line ratio over
-the normalized sequences, in `0.0..1.0`) and `changed lines` (normalized
-lines present on only one side). `diff -u` line counts are recorded too, as
-the raw byte-level measurement.
+Two metrics are recorded per pair: `similarity = 2M / (len(A) + len(B))`
+(equal empty sequences score 1), and `changed lines = len(A) + len(B) - 2M`,
+where `M` is the maximum number of identical lines in the same relative
+order. The gate rejects inputs exceeding 4,096 normalized lines per
+sequence or 8,000,000 comparison cells rather than skipping the check.
+`diff -u` line counts remain the raw byte-level measurement.
+
+The previous greedy contiguous-block comparison was unstable: a single
+H1-specific statement could split an anchor and cause the matcher to
+choose a crossing, unrelated block, losing many otherwise identical
+ordered lines. Plan 356 corrects the metric without increasing the
+allowance over the exact accepted baseline
+`659d012ab233a2422cc29890ebcc2e4a33205dbb`: for each pair, subtract
+the old measured changed-line count minus the new measured count from
+the ceiling; add the new measured similarity minus the old measured
+similarity to the floor (round upward to six decimals). Thus existing
+zero-divergence requirements and each pair's remaining margin are
+preserved or tightened. This is a normalized textual overlap measure,
+not an equivalence proof for Rust behavior.
 
 | Pair | `diff -u` lines (direct/core) | Normalized lines (direct/core) | Similarity | Changed lines | Recorded ceiling (similarity floor / changed-line ceiling) |
 |---|---|---|---|---|---|
-| `connection/transport.rs` | 0 (100/100) | 78/78 | 1.0000 | 0 | 0.9950 / 0 |
-| `connection/deferred_body.rs` | 40 (127/122) | 88/88 | 1.0000 | 0 | 0.9950 / 0 |
-| `connection/lifecycle.rs` | 76 (214/206) | 155/155 | 0.9677 | 10 | 0.9400 / 14 |
-| `connection/request.rs` | 308 (595/537) | 458/413 | 0.9185 | 71 | 0.8900 / 75 |
-| `connection/response.rs` | 995 (815/481) | 673/353 | 0.4074 | 608 | 0.3800 / 639 |
-| `connection/pipeline.rs` | 1447 (1423/1402) | 1152/1125 | 0.7282 | 619 | 0.7000 / 650 |
-| `connection/activity.rs` | 348 (513/582) | 363/426 | 0.8644 | 107 | 0.8400 / 113 |
-| `connection/driver.rs` | 661 (514/729) | 383/582 | 0.6280 | 359 | 0.6000 / 377 |
+| `connection/transport.rs` | 0 (100/100) | 78/78 | 1.000000 | 0 | 0.995000 / 0 |
+| `connection/deferred_body.rs` | 40 (127/122) | 88/88 | 1.000000 | 0 | 0.995000 / 0 |
+| `connection/lifecycle.rs` | 76 (232/224) | 164/164 | 0.969512 | 10 | 0.940000 / 14 |
+| `connection/request.rs` | 290 (581/537) | 449/413 | 0.928074 | 62 | 0.890000 / 75 |
+| `connection/response.rs` | 994 (815/481) | 673/353 | 0.426901 | 588 | 0.399494 / 619 |
+| `connection/pipeline.rs` | 1473 (1433/1409) | 1155/1126 | 0.725997 | 625 | 0.701754 / 646 |
+| `connection/activity.rs` | 348 (513/582) | 363/426 | 0.864385 | 107 | 0.840000 / 113 |
+| `connection/driver.rs` | 661 (514/729) | 383/582 | 0.630052 | 357 | 0.602073 / 375 |
 
 The gate fails a pair when its similarity falls below the recorded floor or
 its changed-line count rises above the recorded ceiling. The two bounds are

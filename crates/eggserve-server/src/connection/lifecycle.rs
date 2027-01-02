@@ -63,6 +63,11 @@ impl LifecycleDisposition {
         Self::close_and_cancel_body()
     }
 
+    pub(crate) const fn with_close_after_response(mut self) -> Self {
+        self.close_after_response = true;
+        self
+    }
+
     pub(crate) const fn with_graceful_drain(mut self) -> Self {
         self.graceful_drain = true;
         self

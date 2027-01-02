@@ -104,6 +104,60 @@ async fn raw_request(addr: SocketAddr, req: &[u8], read_ms: u64) -> Vec<u8> {
 }
 
 #[tokio::test]
+async fn h1_explicit_denial_closes_via_direct_runtime() {
+    use eggserve_core::primitives::canonical::{Response, ResponseBody, StatusCode};
+    use std::sync::atomic::{AtomicUsize, Ordering};
+    use std::time::Duration;
+
+    let calls = Arc::new(AtomicUsize::new(0));
+    let service = service_fn_with_tunnel({
+        let calls = calls.clone();
+        move |_req: Request, tunnel| {
+            let calls = calls.clone();
+            async move {
+                calls.fetch_add(1, Ordering::SeqCst);
+                if let Some(cap) = tunnel {
+                    cap.close_after_denial().unwrap();
+                }
+                Ok(Response::builder()
+                    .status(StatusCode::FORBIDDEN)
+                    .body(ResponseBody::Bytes(b"denied".to_vec()))
+                    .unwrap())
+            }
+        }
+    });
+    let handle = Server::builder()
+        .runtime(
+            RuntimeConfig::builder()
+                .bind("127.0.0.1:0".parse().unwrap())
+                .build()
+                .unwrap(),
+        )
+        .build()
+        .unwrap()
+        .start_with_service(service)
+        .await
+        .unwrap();
+    let mut peer = tokio::net::TcpStream::connect(handle.local_addr())
+        .await
+        .unwrap();
+    peer.write_all(b"GET /socket HTTP/1.1\r\nHost: x\r\nConnection: upgrade\r\nUpgrade: websocket\r\n\r\nGET /next HTTP/1.1\r\nHost: x\r\nConnection: close\r\n\r\n").await.unwrap();
+    let mut response = Vec::new();
+    tokio::time::timeout(Duration::from_secs(3), peer.read_to_end(&mut response))
+        .await
+        .unwrap()
+        .unwrap();
+    let response = String::from_utf8(response).unwrap();
+    assert!(response.starts_with("HTTP/1.1 403"));
+    assert!(response.to_ascii_lowercase().contains("connection: close"));
+    assert!(response.ends_with("denied"));
+    assert_eq!(response.matches("HTTP/1.1 ").count(), 1);
+    assert_eq!(calls.load(Ordering::SeqCst), 1);
+    handle.shutdown();
+    handle.wait().await.unwrap();
+}
+
+#[tokio::test]
 async fn h1_upgrade_echo_preserves_readahead() {
     let config = RuntimeConfig::builder()
         .bind("127.0.0.1:0".parse().unwrap())
